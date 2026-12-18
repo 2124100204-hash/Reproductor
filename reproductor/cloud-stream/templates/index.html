@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="es" data-theme="default">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MIX_TAPE PLAYER</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#121212;--surface:#181818;--surface-2:#282828;--text:#f7f7f7;--muted:#aaa;
+      --accent:#1db954;--accent-rgb:29,185,84;--border:#ffffff22;--radius:14px;
+      --lcd-bg:#07180d;--lcd-text:#9cffba;--btn-text:#f8fafc;--surface-text:#f8fafc;
+    }
+    [data-theme="y2k"]{
+      --bg:#07182d;--surface:#18304f;--surface-2:#263f63;--text:#effaff;--muted:#b8cbe0;
+      --accent:#69e4ff;--accent-rgb:105,228,255;--border:#b9d8e844;
+      --lcd-bg:#06182c;--lcd-text:#69e4ff;--btn-text:#f8fafc;--surface-text:#f8fafc;
+    }
+    [data-theme="cassette"]{
+      --bg:#1c1917;--surface:#2b2622;--surface-2:#f5f0e6;--text:#f5f0e6;--muted:#c9c0b5;
+      --accent:#ea580c;--accent-rgb:234,88,12;--border:#d9770644;--radius:8px;
+      --lcd-bg:#17120f;--lcd-text:#f6b73c;--btn-text:#1c1917;--surface-text:#1c1917;
+    }
+    [data-theme="vinyl"]{
+      --bg:#1a120b;--surface:#2b1d14;--surface-2:#efe2c2;--text:#f8efda;--muted:#c8b78d;
+      --accent:#d4af37;--accent-rgb:212,175,55;--border:#d4af3744;--radius:10px;
+      --lcd-bg:#21160d;--lcd-text:#f4d875;--btn-text:#291d12;--surface-text:#291d12;
+    }
+    [data-theme="custom"]{
+      --bg:var(--custom-bg,#121212);--surface:color-mix(in srgb,var(--custom-bg,#121212) 82%,#fff);
+      --accent:var(--custom-accent,#39a9ff);--accent-rgb:57,169,255;--radius:var(--custom-radius,14px);
+      --btn-text:#f8fafc;--surface-text:#f8fafc;
+    }
+    [data-square="true"]{--radius:3px}
+    *{box-sizing:border-box}
+    [x-cloak]{display:none!important}
+    body{margin:0;background:var(--bg);color:var(--text);min-height:100vh;font-family:system-ui,sans-serif;transition:background .3s,color .3s}
+    button,input,textarea,select{font:inherit}
+    button{transition:transform .18s,filter .18s,border-color .18s;touch-action:manipulation}
+    button, .icon-btn{color:var(--btn-text)}
+    [data-theme="cassette"] button:not(.accent):not(.nav-icon-btn.active),
+    [data-theme="vinyl"] button:not(.accent):not(.nav-icon-btn.active){color:var(--surface-text)}
+    [data-theme="cassette"] .icon-btn.accent,
+    [data-theme="vinyl"] .icon-btn.accent{color:var(--btn-text)}
+    [data-lucide]{width:20px;height:20px;stroke-width:2.2;flex:none}
+    svg.lucide{stroke-width:2.2}
+    button .play-main,[data-lucide="play"][data-main="true"],
+    [data-lucide="pause"][data-main="true"]{width:24px;height:24px}
+    .icon-btn.accent{color:#fff}
+    .favorite-off{background:rgba(255,255,255,.15)!important;color:#fff!important;border:1px solid rgba(255,255,255,.25)!important}
+    .favorite-on{background:#09090b!important;color:#f43f5e!important;border:1px solid rgba(244,63,94,.6)!important;box-shadow:inset 0 2px 8px #000}
+    .favorite-on svg{fill:currentColor}
+    [data-theme="cassette"] .icon-btn.accent,
+    [data-theme="vinyl"] .icon-btn.accent{color:#fff}
+    button:active{transform:scale(.96)}
+    button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .surface{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);transition:background .3s,border-color .3s}
+    .surface-2{background:var(--surface-2);color:var(--surface-2)== #f5f0e6 ? #30291f : var(--text)}
+    [data-theme="y2k"] body::before{
+      content:"";position:fixed;inset:0;pointer-events:none;z-index:100;
+      background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px);
+      opacity:.65;
+    }
+    [data-theme="cassette"] body{
+      background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(135deg,var(--bg),#29211d);
+      background-size:3px 3px,auto;
+    }
+    [data-theme="cassette"] .surface{
+      border:1px solid #d9770677;
+      box-shadow:inset 0 1px #fff3,inset 0 -2px #0005,0 8px 24px #0005;
+    }
+    [data-theme="vinyl"] body{
+      background:radial-gradient(circle at 80% 10%,rgba(212,175,55,.10),transparent 28%),linear-gradient(145deg,#1a120b,#24170e);
+    }
+    [data-theme="vinyl"] .surface{border-color:#d4af3755;box-shadow:inset 0 0 18px #d4af3708}
+
+    .top-shell{border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(14px)}
+    .bottom-player{position:fixed;left:0;right:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--surface) 96%,transparent);border-top:1px solid var(--border);backdrop-filter:blur(18px)}
+    .lcd{background:#09090b!important;color:var(--lcd-text);font-family:"JetBrains Mono",monospace;text-shadow:0 0 8px color-mix(in srgb,var(--lcd-text) 60%,transparent);box-shadow:inset 0 0 18px #000}
+    [data-theme="default"] .lcd{--lcd-text:#ffffff}
+    [data-theme="y2k"] .lcd{--lcd-text:#38bdf8}
+    [data-theme="cassette"] .lcd{--lcd-text:#fb923c}
+    [data-theme="vinyl"] .lcd{--lcd-text:#fbbf24}
+    [data-theme="y2k"] .lcd{box-shadow:inset 0 0 18px #000,0 0 12px rgba(var(--accent-rgb),.28)}
+    .eq{height:28px;display:flex;align-items:flex-end;gap:3px}.eq i{width:3px;height:5px;background:currentColor}
+    body.playing .eq i{animation:eq .55s ease-in-out infinite alternate}
+    body.playing .eq i:nth-child(2n){animation-duration:.35s}body.playing .eq i:nth-child(3n){animation-duration:.75s}
+    @keyframes eq{to{height:24px}}
+
+    .icon-btn{display:inline-grid;place-items:center;width:42px;height:42px;border:1px solid var(--border);background:var(--surface-2);color:inherit}
+    .icon-btn.accent{background:var(--accent);color:#fff;border-color:transparent}
+    .art-fallback{background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 70%,#111),#111);display:grid;place-items:center}
+    .cover-image{object-fit:cover}
+
+    .modal-backdrop{position:fixed;inset:0;background:#000a;z-index:70;display:grid;place-items:center;padding:18px;backdrop-filter:blur(5px)}
+    .modal-card{width:min(460px,100%);background:var(--surface);border:1px solid var(--border);border-radius:calc(var(--radius) + 5px);padding:18px;box-shadow:0 24px 80px #0009}
+    .toast-stack{position:fixed;right:14px;bottom:118px;z-index:90;display:grid;gap:8px;width:min(360px,calc(100vw - 28px))}
+    .toast{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:11px 12px;box-shadow:0 14px 40px #0008;animation:toast-in .25s ease-out}
+    @keyframes toast-in{from{opacity:0;transform:translateY(12px)}}
+
+    .now-expanded{background:var(--bg)}
+    [data-theme="cassette"] .now-expanded{background:linear-gradient(145deg,#1c1917,#342a25)}
+    [data-theme="vinyl"] .now-expanded{background:radial-gradient(circle at 65% 20%,rgba(212,175,55,.12),transparent 30%),linear-gradient(145deg,#1a120b,#29190f)}
+
+    .cassette{width:min(430px,88vw);aspect-ratio:1.65;border:9px solid #2a211d;border-radius:18px;background:linear-gradient(145deg,#d97706,#b45309);padding:18px;box-shadow:0 24px 60px #0008}
+    .cassette-label{background:#f5f0e6;color:#30291f;font-family:"VT323",monospace;font-size:24px;text-align:center;padding:7px;border:1px solid #b9ad9c}
+    .reels{display:flex;justify-content:space-around;align-items:center;margin-top:18px}
+    .reel{width:92px;height:92px;border:11px dotted #30271e;border-radius:50%;background:radial-gradient(circle,#f5f0e6 0 10px,#30271e 11px 18px,#d2b36d 19px 100%)}
+    body.playing[data-theme="cassette"] .reel{animation:spin 2.1s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    .vinyl-wrap{position:relative;width:min(420px,78vw);aspect-ratio:1}
+    .vinyl{
+      width:100%;height:100%;border-radius:50%;position:relative;
+      background:repeating-radial-gradient(circle,#111 0 3px,#1b1b1b 4px 6px,#0c0c0c 7px 8px);
+      box-shadow:0 25px 55px #000c,inset 18px 10px 35px #fff1,inset -20px -12px 35px #000;
+    }
+    .vinyl::before{content:"";position:absolute;inset:-8%;border-radius:50%;background:linear-gradient(125deg,transparent 35%,rgba(255,255,255,.22) 43%,transparent 48%);pointer-events:none}
+    .vinyl-label{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28%;aspect-ratio:1;border-radius:50%;background:#d4af37;border:5px solid #efe2c2;display:grid;place-items:center;text-align:center;color:#1a120b;font-family:"JetBrains Mono",monospace;font-size:10px;overflow:hidden;padding:8px}
+    body.playing[data-theme="vinyl"] .vinyl{animation:spin 1.818s linear infinite}
+    .tonearm{position:absolute;right:-2%;top:-4%;width:12px;height:62%;background:linear-gradient(90deg,#6d6254,#d4af37,#4b4035);transform-origin:top center;transform:rotate(24deg);border-radius:8px;box-shadow:0 4px 12px #0008;transition:transform .7s}
+    body:not(.playing)[data-theme="vinyl"] .tonearm{transform:rotate(48deg)}
+    body.playing[data-theme="vinyl"] .tonearm{transform:rotate(31deg)}
+
+    .spectrum{height:42px;display:flex;align-items:flex-end;justify-content:center;gap:4px}
+    .spectrum i{width:4px;height:8px;background:var(--accent);opacity:.85}
+    body.playing .spectrum i{animation:spectrum .7s ease-in-out infinite alternate}
+    body.playing .spectrum i:nth-child(2n){animation-duration:.45s}body.playing .spectrum i:nth-child(3n){animation-duration:.9s}
+    @keyframes spectrum{to{height:38px}}
+
+    .theme-chip{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 10px}
+    .nav-icon-btn{transition:all .3s}.nav-icon-btn.active{background:var(--accent);color:white}
+    .now-tab{
+      min-height:40px;border:1px solid var(--border);border-radius:var(--radius);
+      background:color-mix(in srgb,var(--bg) 72%,transparent);
+      color:var(--surface-text,#f8fafc);font-weight:700;
+    }
+    .now-tab.tab-active{
+      background:var(--accent);color:#1c1917;border-color:var(--accent);
+    }
+    [data-theme="default"] .now-tab.tab-active,
+    [data-theme="y2k"] .now-tab.tab-active,
+    [data-theme="custom"] .now-tab.tab-active{color:#fff}
+  </style>
+</head>
+<body x-data="playerApp()" x-init="init()" x-cloak>
+  <header class="top-shell sticky top-0 z-30 px-3 py-3">
+    <div class="mx-auto flex max-w-6xl items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="truncate text-lg font-bold tracking-tight">MIX_TAPE PLAYER // PARA TI</h1>
+        <p class="text-[11px]" style="color:var(--muted)">Gift radio system</p>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <span class="surface flex items-center gap-2 px-3 py-2 text-xs"><i class="h-2 w-2 rounded-full" :class="status.esp32==='ONLINE'?'bg-green-400':'bg-gray-500'"></i><span x-text="status.esp32||'OFFLINE'"></span></span>
+        <select x-model="sleep" @change="sleepTimer()" class="surface px-2 py-2 text-xs"><option value="0">Sleep off</option><option value="15">15m</option><option value="30">30m</option><option value="60">60m</option></select>
+        <select x-model="theme" @change="setTheme(theme)" class="surface px-2 py-2 text-xs">
+          <option value="default">Default</option><option value="y2k">Y2K</option><option value="cassette">Cassette</option><option value="vinyl">Vinilo</option><option value="custom">Personalizado</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-3 pb-40 pt-4">
+    <nav class="surface grid grid-cols-5 gap-1 p-1 text-[11px]">
+      <button class="nav-icon-btn p-2" :class="view==='home'?'active':''" @click="view='home'"><i data-lucide="house" class="mx-auto h-5"></i><span>Inicio</span></button>
+      <button class="nav-icon-btn p-2" :class="view==='search'?'active':''" @click="view='search'"><i data-lucide="search" class="mx-auto h-5"></i><span>Buscar</span></button>
+      <button class="nav-icon-btn p-2" :class="view==='mix'?'active':''" @click="view='mix';loadPlaylists()"><i data-lucide="cassette-tape" class="mx-auto h-5"></i><span>Mixtapes</span></button>
+      <button class="nav-icon-btn p-2" :class="view==='library'?'active':''" @click="view='library';loadLocal()"><i data-lucide="library" class="mx-auto h-5"></i><span>Biblioteca</span></button>
+      <button class="nav-icon-btn p-2" :class="expanded?'active':''" @click="expanded=true"><i data-lucide="maximize-2" class="mx-auto h-5"></i><span>Ahora</span></button>
+    </nav>
+
+    <section x-show="view==='home'" x-transition.opacity class="mt-4">
+      <div class="surface p-5"><p class="text-xs" style="color:var(--muted)">DEDICATORIA</p><h2 class="mt-2 text-2xl font-bold">Una mezcla hecha especialmente para ti.</h2><p class="mt-2" style="color:var(--muted)" x-text="dedication"></p></div>
+      <h2 class="mt-5 font-bold">Mixtapes destacadas</h2>
+      <template x-for="p in playlists" :key="p.id"><button @click="openPlaylistDetail(p); view='mix'" class="surface mt-2 w-full p-3 text-left" x-text="p.name"></button></template>
+      <h2 class="mt-5 font-bold">Favoritas</h2>
+      <button @click="openPlaylistDetail(playlists.find(p=>p.id==='favorites')); view='mix'" class="surface mt-2 w-full p-3 text-left">Canciones Favoritas</button>
+    </section>
+
+    <section id="search" x-show="view==='search'" x-transition.opacity class="mt-4">
+      <form id="youtubeSearchForm" @submit.prevent="search()" class="flex gap-2">
+        <input id="youtubeQuery" x-model="query" class="surface min-w-0 flex-1 p-3" placeholder="Buscar canción o artista">
+        <button id="youtubeSearch" class="icon-btn accent" type="submit" title="Buscar"><i data-lucide="search"></i></button>
+      </form>
+      <div class="mt-2 flex gap-2 overflow-auto"><template x-for="h in history" :key="h"><button @click="query=h;search()" class="theme-chip text-xs" x-text="h"></button></template></div>
+      <p class="mt-2 text-xs" style="color:var(--muted)" x-text="status.notice"></p>
+      <div id="results" class="mt-3 grid gap-3 sm:grid-cols-2">
+        <template x-for="item in results" :key="item.videoId">
+          <article class="surface flex gap-3 p-3">
+            <div class="art-fallback relative h-20 w-20 shrink-0 overflow-hidden rounded-lg">
+              <img x-show="item.thumbnail" :src="item.thumbnail" referrerpolicy="no-referrer" @error="coverFallback($el,item.videoId)" class="cover-image absolute inset-0 h-full w-full" alt="">
+              <i data-lucide="disc-3" class="absolute inset-0 m-auto h-8 w-8"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-sm font-semibold" x-text="item.title"></div>
+              <div class="truncate text-xs" style="color:var(--muted)" x-text="item.artist||''"></div>
+              <div class="text-xs" style="color:var(--muted)" x-text="(item.album||'Sencillo')+' · '+formatDuration(item.duration)"></div>
+              <div class="mt-3 flex gap-2">
+                <button title="Reproducir" @click="play(item)" class="icon-btn accent"><i data-lucide="play" class="h-4"></i></button>
+                <button title="+ Cola" @click="enqueue(item)" class="icon-btn"><i data-lucide="list-plus" class="h-4"></i></button>
+                <button title="+ Playlist" @click="openAddPlaylist(item)" class="icon-btn"><i data-lucide="folder-plus" class="h-4"></i></button>
+                <button title="Favorito" @click="toggleFavorite(item)" :class="isFavorite(item)?'text-red-500':''" class="icon-btn"><i data-lucide="heart" class="h-4"></i></button>
+              </div>
+            </div>
+          </article>
+        </template>
+      </div>
+    </section>
+
+    <section x-show="view==='mix'" x-transition.opacity class="mt-4">
+      <template x-if="!selectedPlaylist">
+        <div>
+          <button @click="openPlaylistModal()" class="surface flex gap-2 p-3"><i data-lucide="plus"></i><span>+ Nueva mixtape</span></button>
+          <template x-for="p in playlists" :key="p.id">
+            <button @click="openPlaylistDetail(p)" :class="p.id==='favorites'?'ring-1 ring-[var(--accent)]':''" class="surface mt-3 w-full p-4 text-left">
+              <span x-show="p.id==='favorites'" class="mb-2 inline-block rounded px-2 py-1 text-xs font-bold" style="background:var(--accent);color:#fff">♥ FAVORITAS</span>
+              <h3 class="text-lg font-bold" x-text="p.name"></h3>
+              <p class="mt-1 text-sm" style="color:var(--muted)" x-text="p.dedication||'Sin dedicatoria'"></p>
+              <p class="mt-2 text-xs" style="color:var(--muted)" x-text="(p.tracks||[]).length+' canciones'"></p>
+            </button>
+          </template>
+        </div>
+      </template>
+
+      <template x-if="selectedPlaylist">
+        <div>
+          <button @click="selectedPlaylist=null" class="inline-flex items-center gap-2 px-4 py-2 mb-4 w-auto whitespace-nowrap rounded-lg surface">
+            <i data-lucide="arrow-left" class="h-4 w-4"></i>
+            <span>Volver a Mixtapes</span>
+          </button>
+          <div class="surface p-5">
+            <h2 class="text-2xl font-bold" x-text="selectedPlaylist.name"></h2>
+            <p class="mt-2" style="color:var(--muted)" x-text="selectedPlaylist.dedication||''"></p>
+            <p class="mt-2 text-sm" style="color:var(--muted)" x-text="playlistTrackCount(selectedPlaylist)+' canciones · '+playlistDuration(selectedPlaylist)"></p>
+            <div class="flex flex-wrap items-center gap-3 mt-4">
+              <button @click="playPlaylist(selectedPlaylist)" class="inline-flex items-center gap-2 px-5 py-2.5 w-auto whitespace-nowrap font-medium icon-btn accent">
+                <i data-lucide="play" class="h-5 w-5"></i><span>Reproducir</span>
+              </button>
+              <button @click="shufflePlaylist(selectedPlaylist)" class="inline-flex items-center gap-2 px-5 py-2.5 w-auto whitespace-nowrap font-medium icon-btn">
+                <i data-lucide="shuffle" class="h-5 w-5"></i><span>Reproducción aleatoria</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-4 grid gap-3 md:grid-cols-[1fr_auto]">
+            <input x-model="playlistFilter" class="surface p-3" placeholder="Filtrar por título o artista">
+            <select x-model="playlistSort" @change="sortSelectedPlaylist()" class="surface p-3">
+              <option value="original">Orden original</option>
+              <option value="title">Título (A-Z)</option>
+              <option value="artist">Artista</option>
+            </select>
+          </div>
+
+          <div class="surface mt-4 p-3">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="font-bold">Agregar canciones</h3>
+              <button @click="detailSearchOpen=!detailSearchOpen" class="inline-flex items-center gap-2 px-5 py-2.5 whitespace-nowrap shrink-0 icon-btn">
+                <i data-lucide="search" class="h-5 w-5"></i><span>Buscar</span>
+              </button>
+            </div>
+            <div x-show="detailSearchOpen" class="mt-3">
+              <form @submit.prevent="searchForPlaylist()" class="flex items-center gap-2">
+                <input x-model="detailSearchQuery" class="surface min-w-0 flex-1 p-3" placeholder="Canción o artista">
+                <button class="inline-flex items-center gap-2 px-5 py-2.5 whitespace-nowrap shrink-0 icon-btn accent" type="submit">
+                  <i data-lucide="search" class="h-5 w-5"></i><span>Buscar</span>
+                </button>
+              </form>
+              <div class="mt-3 space-y-2">
+                <template x-for="item in detailResults" :key="item.videoId">
+                  <div class="surface flex items-center gap-3 p-2">
+                    <img :src="item.thumbnail||''" referrerpolicy="no-referrer" @error="coverFallback($el,item.videoId)" class="h-12 w-12 rounded object-cover">
+                    <div class="min-w-0 flex-1"><div class="truncate text-sm font-semibold" x-text="item.title"></div><div class="text-xs" style="color:var(--muted)" x-text="item.duration||''"></div></div>
+                    <button @click="addTrackToSelectedPlaylist(item)" class="icon-btn accent" title="Agregar"><i data-lucide="plus"></i></button>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 space-y-2">
+            <template x-for="(track,index) in filteredSelectedTracks()" :key="(track.videoId||track.name)+'-'+index">
+              <div class="surface flex items-center gap-3 p-3">
+                <div class="art-fallback relative h-14 w-14 shrink-0 overflow-hidden rounded">
+                  <img x-show="track.thumbnail" :src="track.thumbnail" referrerpolicy="no-referrer" @error="coverFallback($el,track.videoId)" class="absolute inset-0 h-full w-full object-cover" alt="">
+                  <i data-lucide="disc-3" class="absolute inset-0 m-auto h-5 w-5"></i>
+                </div>
+                <div class="min-w-0 flex-1"><div class="truncate font-semibold" x-text="track.title||track.name"></div><div class="truncate text-xs" style="color:var(--muted)" x-text="track.artist||''"></div></div>
+                <div class="flex gap-1">
+                  <button @click="moveSelectedTrack(index,-1)" class="icon-btn" title="Subir"><i data-lucide="chevron-up" class="h-4"></i></button>
+                  <button @click="moveSelectedTrack(index,1)" class="icon-btn" title="Bajar"><i data-lucide="chevron-down" class="h-4"></i></button>
+                  <button @click="removeTrackFromSelectedPlaylist(track)" class="icon-btn" title="Eliminar"><i data-lucide="trash-2" class="h-4"></i></button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+    </section>
+
+    <section x-show="view==='library'" x-transition.opacity class="mt-4">
+      <div class="flex items-center justify-between"><h2 class="font-bold">Música local</h2><label class="surface cursor-pointer p-2"><i data-lucide="upload" class="inline h-4"></i><input type="file" accept=".mp3,.m4a,.ogg" class="hidden" @change="uploadLocal"></label></div>
+      <div class="mt-2 space-y-2"><template x-for="name in localFiles" :key="name"><div class="surface flex items-center justify-between p-3"><span class="truncate" x-text="name"></span><button @click="playLocal(name)" class="icon-btn accent"><i data-lucide="play" class="h-4"></i></button></div></template></div>
+      <h2 class="mt-5 font-bold">Favoritas</h2>
+      <template x-for="item in favorites" :key="item.videoId"><div class="surface mt-2 p-3" x-text="item.title"></div></template>
+    </section>
+  </main>
+
+  <div class="bottom-player">
+    <div class="grid grid-cols-1 md:grid-cols-3 items-center gap-4 px-4 py-3">
+      <button @click="expanded=true" class="lcd flex items-center justify-between gap-3 rounded px-3 py-2 text-left">
+        <div class="min-w-0"><div class="text-[9px]">LIVE // 128KBPS</div><div class="truncate font-bold" x-text="status.current?.title||'STANDBY'"></div><div class="truncate text-[10px]" x-text="status.current?.artist||''"></div></div>
+        <div class="eq ml-3"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </button>
+      <div class="flex flex-col items-center">
+        <div class="flex items-center gap-2">
+          <button @click="previous()" class="icon-btn" title="Anterior"><i data-lucide="skip-back" class="h-5"></i></button>
+          <button @click="toggleWeb()" class="icon-btn accent" title="Play/Pausa"><i :data-lucide="webPlaying?'pause':'play'" class="h-5"></i></button>
+          <button @click="next()" :disabled="nextLoading" class="icon-btn" title="Siguiente"><i data-lucide="skip-forward" class="h-5"></i></button>
+        </div>
+        <div class="mt-1 flex w-full items-center gap-2"><span class="text-[10px]" x-text="formatElapsed(status.elapsed)"></span><input type="range" min="0" :max="status.current?.duration||100" :value="status.elapsed||0" @change="seek($event.target.value)" class="min-w-0 flex-1"><span class="text-[10px]" x-text="formatElapsed(status.current?.duration||0)"></span></div>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button @click="toggleFavorite(status.current)" :class="isFavorite(status.current?.videoId)?'favorite-on':'favorite-off'" class="icon-btn" title="Favorito"><i data-lucide="heart" class="h-5 w-5"></i></button>
+        <button @click="radio()" class="icon-btn" title="Radio infinita"><i data-lucide="infinity" class="h-5"></i></button>
+        <button @click="toggleMute()" class="icon-btn" title="Volumen"><i :data-lucide="volumeMuted?'volume-x':'volume-2'"></i></button>
+        <input type="range" min="0" max="1" step="0.05" x-model="volume" @input="setVolume()" class="w-20">
+        <button @click="expanded=true" class="icon-btn" title="Expandir"><i data-lucide="maximize-2"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <section x-show="expanded" class="now-expanded fixed inset-0 z-50 overflow-hidden p-4" x-transition.opacity>
+    <div class="mx-auto max-w-5xl max-h-screen overflow-hidden">
+      <div class="flex items-center justify-between"><h2 class="font-bold">Now Playing</h2><button @click="expanded=false" class="icon-btn"><i data-lucide="minimize-2"></i></button></div>
+      <div class="mt-4 grid gap-5 md:grid-cols-[1fr_330px]">
+        <div class="text-center">
+          <template x-if="theme==='cassette'">
+            <div class="cassette mx-auto">
+              <div class="cassette-label" x-text="status.current?.title||'MIX TAPE'"></div>
+              <div class="reels"><div class="reel"></div><div class="reel"></div></div>
+            </div>
+          </template>
+          <template x-if="theme==='vinyl'">
+            <div class="vinyl-wrap mx-auto">
+              <div class="vinyl"><div class="vinyl-label" x-text="truncateTitle(status.current?.title,18)"></div></div>
+              <div class="tonearm"></div>
+            </div>
+          </template>
+          <template x-if="theme!=='cassette' && theme!=='vinyl'">
+            <div class="art-fallback relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-2xl">
+              <img x-show="status.current?.thumbnail" :src="status.current?.thumbnail" referrerpolicy="no-referrer" @error="coverFallback($el,status.current?.videoId)" class="cover-image absolute inset-0 h-full w-full" alt="">
+              <i data-lucide="disc-3" class="absolute inset-0 m-auto h-20 w-20"></i>
+            </div>
+          </template>
+          <h2 class="mt-5 truncate text-2xl font-bold" x-text="status.current?.title||'Sin reproducción'"></h2>
+          <p style="color:var(--muted)" x-text="status.current?.artist||''"></p>
+          <p class="text-xs" style="color:var(--muted)" x-text="status.current?.album||'Sencillo'"></p>
+          <div class="spectrum mx-auto mt-2"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <input id="progressRange" type="range" min="0" :max="Math.max(durationSec,1)" :value="elapsedSec"
+            @input="isDraggingTimeline=true; elapsedSec=Number($event.target.value)"
+            @change="seekTo($event.target.value); isDraggingTimeline=false"
+            class="mt-4 w-full">
+          <div class="flex justify-between text-xs" style="color:var(--muted)">
+            <span x-text="formatTime(elapsedSec)"></span>
+            <span x-text="formatTime(durationSec)"></span>
+          </div>
+          <div class="mt-3 flex justify-center gap-3">
+            <button @click="shuffle=!shuffle" :class="shuffle?'accent':''" class="icon-btn" title="Aleatorio"><i data-lucide="shuffle"></i></button>
+            <button @click="previous()" class="icon-btn"><i data-lucide="skip-back"></i></button>
+            <button @click="toggleWeb()" class="icon-btn accent"><i :data-lucide="webPlaying?'pause':'play'"></i></button>
+            <button @click="next" :disabled="nextLoading" class="icon-btn"><i data-lucide="skip-forward"></i></button>
+            <button @click="repeat=!repeat" :class="repeat?'accent':''" class="icon-btn" title="Repetir"><i data-lucide="repeat"></i></button>
+          </div>
+          <div class="mx-auto mt-3 flex max-w-xl items-center justify-center gap-3">
+            <button @click="toggleFavorite(status.current)" :class="isFavorite(status.current?.videoId)?'favorite-on':'favorite-off'" class="icon-btn" title="Me gusta"><i data-lucide="heart" class="h-5 w-5"></i></button>
+            <button @click="radio()" class="icon-btn" title="Radio infinita"><i data-lucide="infinity" class="h-5 w-5"></i></button>
+            <button @click="openAddPlaylist(status.current)" class="icon-btn" title="+ Playlist"><i data-lucide="folder-plus" class="h-5 w-5"></i></button>
+            <button @click="toggleMute()" class="icon-btn" title="Silenciar"><i :data-lucide="volumeMuted?'volume-x':'volume-2'"></i></button>
+            <input id="volumeRange" type="range" min="0" max="1" step="0.05" x-model="volume" @input="setVolume()" class="w-24">
+          </div>
+        </div>
+        <aside class="surface p-3">
+          <div class="grid grid-cols-2 gap-2">
+            <button @click="selectExpandedTab('queue')" :class="expandedTab==='queue'?'tab-active':''" class="now-tab">Siguientes</button>
+            <button @click="selectExpandedTab('lyrics')" :class="expandedTab==='lyrics'?'tab-active':''" class="now-tab">Letra</button>
+          </div>
+          <div x-show="expandedTab==='queue'" class="mt-3 h-full max-h-[65vh] space-y-2 overflow-y-auto">
+            <template x-for="(item,i) in status.queue||[]" :key="i">
+              <div @click="jumpQueue(i)" class="surface cursor-pointer flex items-center gap-2 p-2 text-sm hover:brightness-110">
+                <div class="art-fallback relative h-12 w-12 shrink-0 overflow-hidden rounded">
+                  <img x-show="item.thumbnail" :src="item.thumbnail" referrerpolicy="no-referrer" @error="coverFallback($el,item.videoId)" class="cover-image absolute inset-0 h-full w-full" alt="">
+                  <i data-lucide="disc-3" class="absolute inset-0 m-auto h-5 w-5"></i>
+                </div>
+                <div class="min-w-0 flex-1"><div class="truncate font-semibold" x-text="item.title"></div><div class="truncate text-xs" style="color:var(--muted)" x-text="item.artist||''"></div><div class="truncate text-[10px]" style="color:var(--muted)" x-text="(item.album||'Sencillo')+(item.duration?' · '+formatDuration(item.duration):'')"></div></div>
+                <button @click.stop="toggleFavorite(item)" :class="isFavorite(item)?'text-red-500':''" class="icon-btn shrink-0" title="Favorito"><i data-lucide="heart" class="h-4 w-4"></i></button>
+                <button @click.stop="removeQueue(i)" class="icon-btn shrink-0" title="Quitar"><i data-lucide="x" class="h-4 w-4"></i></button>
+              </div>
+            </template>
+            <p x-show="!(status.queue||[]).length" class="text-sm" style="color:var(--muted)">No hay canciones en siguientes.</p>
+          </div>
+          <div x-show="expandedTab==='lyrics'" class="mt-3 max-h-96 overflow-y-auto">
+            <p x-show="lyricsLoading" class="text-sm">Buscando letra...</p>
+            <p x-show="!lyricsLoading" class="whitespace-pre-line text-sm" x-text="lyricsText"></p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <div x-show="playlistModal" class="modal-backdrop" x-transition.opacity @keydown.escape.window="playlistModal=false">
+    <div class="modal-card" @click.outside="playlistModal=false">
+      <div class="flex items-center justify-between"><h2 class="text-lg font-bold">Nueva mixtape</h2><button @click="playlistModal=false" class="icon-btn"><i data-lucide="x"></i></button></div>
+      <label class="mt-4 block text-sm">Nombre<input x-model="playlistDraft.name" class="surface mt-2 w-full p-3" placeholder="Mi mixtape"></label>
+      <label class="mt-3 block text-sm">Dedicatoria<textarea x-model="playlistDraft.dedication" class="surface mt-2 min-h-24 w-full p-3" placeholder="Escribe una dedicatoria"></textarea></label>
+      <div class="flex justify-end gap-3 mt-6"><button @click="playlistModal=false" class="icon-btn px-5 py-2.5 whitespace-nowrap">Cancelar</button><button @click="createPlaylist()" class="icon-btn accent px-5 py-2.5 whitespace-nowrap">Crear</button></div>
+    </div>
+  </div>
+
+  <div x-show="addPlaylistModal" class="modal-backdrop" x-transition.opacity>
+    <div class="modal-card"><h2 class="font-bold">Agregar a mixtape</h2><div class="mt-3 space-y-2"><template x-for="p in playlists" :key="p.id"><button @click="addToPlaylist(p)" class="surface w-full p-3 text-left" x-text="p.name"></button></template></div><div class="flex justify-end gap-3 mt-6"><button @click="addPlaylistModal=false" class="icon-btn px-5 py-2.5 whitespace-nowrap">Cerrar</button></div></div>
+  </div>
+
+  <div x-show="giftModal" class="modal-backdrop" x-transition.opacity>
+    <div class="modal-card"><h2 class="text-lg font-bold">Una nota para ti</h2><textarea x-model="dedication" class="surface mt-3 min-h-28 w-full p-3"></textarea><div class="flex justify-end gap-3 mt-6"><button @click="saveGift()" class="icon-btn accent px-5 py-2.5 whitespace-nowrap">Guardar</button></div></div>
+  </div>
+
+  <div x-show="customModal" class="modal-backdrop" x-transition.opacity>
+    <div class="modal-card">
+      <h2 class="font-bold">Tema personalizado</h2>
+      <div class="mt-4 grid grid-cols-2 gap-3"><label>Acento<input type="color" x-model="custom.accent" @input="applyCustom()" class="mt-2 w-full"></label><label>Fondo<input type="color" x-model="custom.bg" @input="applyCustom()" class="mt-2 w-full"></label></div>
+      <div class="mt-4 flex gap-2"><button @click="custom.square=false;applyCustom()" class="icon-btn px-4">Redondeado</button><button @click="custom.square=true;applyCustom()" class="icon-btn px-4">Cuadrado</button></div>
+      <div class="flex justify-end gap-3 mt-6"><button @click="customModal=false" class="icon-btn accent px-5 py-2.5 whitespace-nowrap">Cerrar</button></div>
+    </div>
+  </div>
+
+  <button x-show="theme==='custom'" @click="customModal=true" class="icon-btn fixed right-3 top-20 z-40"><i data-lucide="palette"></i></button>
+
+  <div class="toast-stack" aria-live="polite">
+    <template x-for="toast in toasts" :key="toast.id"><div class="toast"><i :data-lucide="toast.icon||'sparkles'" class="h-5 w-5 shrink-0" style="color:var(--accent)"></i><span class="text-sm" x-text="toast.text"></span></div></template>
+  </div>
+
+  <audio id="webPlayer" preload="none" src="/stream"></audio>
+
+  <script>
+  function playerApp(){
+    return {
+      view:'home',theme:localStorage.getItem('retro-theme')||'default',
+      custom:{accent:'#39a9ff',bg:'#121212',square:false},
+      query:'',history:JSON.parse(localStorage.getItem('search-history')||'[]'),results:[],status:{},playlists:[],localFiles:[],
+      favorites:JSON.parse(localStorage.getItem('favorites')||'[]'),
+      expanded:false,expandedTab:'queue',lyricsText:'',giftModal:false,dedication:localStorage.getItem('gift-dedication')||'Una mezcla hecha especialmente para ti.',
+      customModal:false,playlistModal:false,addPlaylistModal:false,pendingTrack:null,playlistDraft:{name:'',dedication:''},
+      sleep:'0',sleepHandle:null,webPlaying:false,shuffle:false,repeat:false,nextLoading:false,toasts:[],
+      volume:Number(localStorage.getItem('player-volume')||'0.8'),volumeMuted:false,
+      radioEnabled:localStorage.getItem('radio-enabled') !== 'false',radioFillVideoId:null,
+      lyricsLoading:false,lyricsVideoId:null,
+      selectedPlaylist:null,playlistFilter:'',playlistSort:'original',detailSearchOpen:false,
+      detailSearchQuery:'',detailResults:[],
+      favoriteIds:[],
+      elapsedSec:0,durationSec:0,isDraggingTimeline:false,isPlaying:false,
+      async init(){
+        this.custom={...this.custom,...JSON.parse(localStorage.getItem('retro-custom')||'{}')};
+        if(!localStorage.getItem('gift-seen'))this.giftModal=true;
+        const player=document.getElementById('webPlayer');
+        if(player){player.volume=this.volumeMuted?0:this.volume}
+        this.setTheme(this.theme);await this.refresh();await this.loadPlaylists();await this.loadLocal();
+        setInterval(()=>this.refresh(),2500);
+        setInterval(()=>{
+          if(this.isPlaying&&!this.isDraggingTimeline){
+            this.elapsedSec=Math.min(this.durationSec||0,this.elapsedSec+1);
+          }
+        },1000);
+        this.setupMediaSession();this.refreshIcons();
+      },
+      setTheme(v){document.documentElement.dataset.theme=v;localStorage.setItem('retro-theme',v);if(v==='custom')this.applyCustom();this.refreshIcons()},
+      refreshIcons(){this.$nextTick(()=>{if(window.lucide)lucide.createIcons({attrs:{'stroke-width':'2.2'}})})},
+      applyCustom(){document.documentElement.style.setProperty('--custom-accent',this.custom.accent);document.documentElement.style.setProperty('--custom-bg',this.custom.bg);document.documentElement.dataset.theme='custom';if(this.custom.square)document.documentElement.setAttribute('data-square','true');else document.documentElement.removeAttribute('data-square');localStorage.setItem('retro-custom',JSON.stringify(this.custom))},
+      toast(text,icon='sparkles'){const id=Date.now()+Math.random();this.toasts.push({id,text,icon});this.refreshIcons();setTimeout(()=>{this.toasts=this.toasts.filter(t=>t.id!==id);this.refreshIcons()},3200)},
+      formatDuration(value){if(value==null||value==='')return '';const n=Number(value);if(!Number.isFinite(n))return value;return `${String(Math.floor(n/60)).padStart(2,'0')}:${String(Math.floor(n%60)).padStart(2,'0')}`},
+      formatElapsed(value){return this.formatDuration(value)||'00:00'},
+      formatTime(value){const n=Math.max(0,Math.floor(Number(value)||0));return `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`},
+      truncateTitle(value,length){const text=value||'MIX TAPE';return text.length>length?text.slice(0,length)+'…':text},
+      coverFallback(el,videoId){if(!videoId||el.dataset.fallback){el.style.display='none';return}el.dataset.fallback='1';el.src=`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`},
+      isFavorite(track){
+        const videoId=typeof track==='string'?track:(track&&track.videoId);
+        if(this.favoriteIds&&this.favoriteIds.length){
+          return !!videoId && this.favoriteIds.map(String).includes(String(videoId));
+        }
+        const favorite=(this.playlists||[]).find(p=>p.id==='favorites');
+        return !!videoId && !!(favorite?.tracks||[]).some(t=>String(t.videoId||t.id||'')===String(videoId));
+      },
+      async toggleFavorite(track){
+        const videoId=track?.videoId||track?.id;
+        if(!videoId){this.toast('No hay pista seleccionada','circle-alert');return}
+        const r=await fetch('/api/favorites/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...track,videoId,id:videoId})});
+        const data=await r.json();
+        this.favoriteIds=Array.isArray(data.favorites)?data.favorites.map(String):[];
+        await this.loadPlaylists();
+        if(this.selectedPlaylist?.id==='favorites'){
+          const refreshed=(await (await fetch('/api/playlists')).json()).find(p=>p.id==='favorites');
+          if(refreshed)this.selectedPlaylist=JSON.parse(JSON.stringify(refreshed));
+        }
+        this.toast(data.added?'Agregada a Canciones Favoritas':'Quitada de Favoritas','heart');
+        this.refreshIcons();
+      },
+      async refresh(){
+        try{
+          const r=await fetch('/api/status');
+          const previousVideo=this.status.current?.videoId;
+          this.status=await r.json();
+          const track=this.status.current_track||this.status.current;
+          if(track){
+            this.durationSec=Number(track.duration_sec||this.status.duration_sec||0);
+            if(!this.isDraggingTimeline)this.elapsedSec=Number(this.status.elapsed_sec||this.status.elapsed||0);
+          }
+          const currentVideo=this.status.current?.videoId;
+          if(currentVideo && previousVideo !== currentVideo){
+            this.lyricsVideoId=null;
+            if(this.expandedTab==='lyrics') this.loadLyrics();
+          }
+          await this.ensureRadio();
+        }catch(e){this.toast('Servidor no disponible','wifi-off')}
+      },
+      async ensureRadio(){
+        const videoId=this.status.current?.videoId;
+        if(!this.radioEnabled || !videoId || (this.status.queue||[]).length) return;
+        if(this.radioFillVideoId===videoId) return;
+        this.radioFillVideoId=videoId;
+        await fetch('/api/radio/'+encodeURIComponent(videoId),{method:'POST'});
+        await this.refreshStatusOnly();
+      },
+      async refreshStatusOnly(){
+        try{const r=await fetch('/api/status');this.status=await r.json()}catch(e){}
+      },
+      selectExpandedTab(tab){this.expandedTab=tab;this.refreshIcons();if(tab==='lyrics')this.loadLyrics()},
+      setVolume(){
+        const player=document.getElementById('webPlayer');
+        this.volumeMuted=Number(this.volume)<=0;
+        if(player){player.volume=this.volumeMuted?0:Number(this.volume)}
+        localStorage.setItem('player-volume',String(this.volume));
+      },
+      toggleMute(){
+        const player=document.getElementById('webPlayer');
+        this.volumeMuted=!this.volumeMuted;
+        if(this.volumeMuted){
+          if(player)player.volume=0;
+        }else{
+          if(Number(this.volume)<=0)this.volume=0.8;
+          if(player)player.volume=Number(this.volume);
+          localStorage.setItem('player-volume',String(this.volume));
+        }
+      },
+      async search(){const r=await fetch('/api/search?q='+encodeURIComponent(this.query));const d=await r.json();this.results=Array.isArray(d)?d:[];if(this.query&&!this.history.includes(this.query)){this.history.unshift(this.query);this.history=this.history.slice(0,8);localStorage.setItem('search-history',JSON.stringify(this.history))};this.refreshIcons()},
+      async play(item){
+        const r=await fetch('/api/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)});
+        const data=await r.json();
+        const track=data.current_track||item;
+        this.status={...(this.status||{}),current:track,current_track:track,elapsed_sec:0,duration_sec:track.duration_sec||0};
+        this.elapsedSec=0;
+        this.durationSec=Number(track.duration_sec||0);
+        this.startWeb();
+        this.toast('Reproduciendo '+(track.title||item.title),'play');
+      },
+      async enqueue(item){await fetch('/api/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)});this.refresh();this.toast('Agregado a la cola','list-plus')},
+      async next(){
+        if(this.nextLoading)return;
+        this.nextLoading=true;
+        try{
+          await fetch('/api/next',{method:'POST'});
+          await this.reloadStream();
+          await this.refresh();
+        }finally{
+          setTimeout(()=>{this.nextLoading=false},450);
+        }
+      },
+      reloadStream(){
+        const p=document.getElementById('webPlayer');
+        p.pause();
+        p.src='/stream?t='+Date.now();
+        p.load();
+        return p.play().catch(()=>{});
+      },
+      async seek(seconds){
+        await fetch('/api/seek',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:Math.max(0,Math.floor(Number(seconds)||0))})});
+        await this.reloadStream();
+        await this.refresh();
+      },
+      async seekTo(seconds){await this.seek(seconds)},
+      async previous(){
+        await fetch('/api/prev',{method:'POST'});
+        this.elapsedSec=0;
+        await this.reloadStream();
+        await this.refresh();
+      },
+      async radio(){if(this.status.current?.videoId){this.radioEnabled=true;localStorage.setItem('radio-enabled','true');this.radioFillVideoId=null;await fetch('/api/radio/'+this.status.current.videoId,{method:'POST'});await this.refreshStatusOnly();this.toast('Radio infinita activada','infinity')}},
+      async removeQueue(i){await fetch('/api/queue/'+i,{method:'DELETE'});this.refresh()},
+      async jumpQueue(i){
+        await fetch('/api/queue/jump/'+i,{method:'POST'});
+        await this.reloadStream();
+        await this.refresh();
+      },
+      startWeb(){const p=document.getElementById('webPlayer');p.volume=this.volumeMuted?0:Number(this.volume);p.src='/stream?t='+Date.now();p.load();p.play().then(()=>{this.webPlaying=true;this.isPlaying=true;document.body.classList.add('playing')}).catch(()=>this.toast('Pulsa Play para iniciar el audio','circle-alert'))},
+      async toggleWeb(){const p=document.getElementById('webPlayer');p.volume=this.volumeMuted?0:Number(this.volume);if(p.paused){p.play().then(()=>{this.webPlaying=true;this.isPlaying=true;document.body.classList.add('playing')}).catch(()=>this.toast('No se pudo iniciar el audio','circle-alert'))}else{p.pause();this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing')}},
+      setupMediaSession(){if(!('mediaSession' in navigator))return;navigator.mediaSession.setActionHandler('play',()=>this.toggleWeb());navigator.mediaSession.setActionHandler('pause',()=>this.toggleWeb());navigator.mediaSession.setActionHandler('nexttrack',()=>this.next())},
+      sleepTimer(){clearTimeout(this.sleepHandle);if(+this.sleep)this.sleepHandle=setTimeout(()=>{fetch('/api/stop',{method:'POST'});this.toast('Temporizador completado','timer')},+this.sleep*60000)},
+      async loadPlaylists(){
+        this.playlists=await (await fetch('/api/playlists')).json();
+        const favorites=this.playlists.find(p=>p.id==='favorites');
+        this.favoriteIds=(favorites?.tracks||[])
+          .map(t=>String(t.videoId||t.id||''))
+          .filter(Boolean);
+      },
+      openPlaylistDetail(p){this.selectedPlaylist=JSON.parse(JSON.stringify(p));this.playlistFilter='';this.playlistSort='original';this.detailSearchOpen=false;this.detailResults=[];this.refreshIcons()},
+      playlistTrackCount(p){return (p.tracks||[]).length},
+      playlistDuration(p){
+        const toSeconds=v=>{
+          if(v==null||v==='')return 0;
+          if(typeof v==='number')return v;
+          const parts=String(v).split(':').map(Number);
+          if(parts.some(Number.isNaN))return 0;
+          return parts.length===2?parts[0]*60+parts[1]:parts.length===3?parts[0]*3600+parts[1]*60+parts[2]:0;
+        };
+        const total=(p.tracks||[]).reduce((sum,t)=>sum+toSeconds(t.duration),0);
+        const m=Math.floor(total/60),s=Math.floor(total%60);
+        return m||s?`${m}:${String(s).padStart(2,'0')}`:'Duración —';
+      },
+      filteredSelectedTracks(){
+        if(!this.selectedPlaylist)return [];
+        const term=this.playlistFilter.toLowerCase();
+        let tracks=[...(this.selectedPlaylist.tracks||[])].filter(t=>`${t.title||t.name||''} ${t.artist||''}`.toLowerCase().includes(term));
+        if(this.playlistSort==='title')tracks.sort((a,b)=>String(a.title||a.name||'').localeCompare(String(b.title||b.name||'')));
+        if(this.playlistSort==='artist')tracks.sort((a,b)=>String(a.artist||'').localeCompare(String(b.artist||'')));
+        return tracks;
+      },
+      sortSelectedPlaylist(){this.refreshIcons()},
+      async searchForPlaylist(){
+        if(!this.detailSearchQuery.trim())return;
+        const r=await fetch('/api/search?q='+encodeURIComponent(this.detailSearchQuery));
+        const d=await r.json();
+        this.detailResults=Array.isArray(d)?d:[];
+        this.refreshIcons();
+      },
+      async saveSelectedPlaylist(){
+        if(!this.selectedPlaylist)return;
+        await fetch('/api/playlists/'+this.selectedPlaylist.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(this.selectedPlaylist)});
+        await this.loadPlaylists();
+        const updated=this.playlists.find(p=>p.id===this.selectedPlaylist.id);
+        if(updated)this.selectedPlaylist=JSON.parse(JSON.stringify(updated));
+      },
+      async addTrackToSelectedPlaylist(track){this.selectedPlaylist.tracks=[...(this.selectedPlaylist.tracks||[]),track];await this.saveSelectedPlaylist();this.toast('Canción agregada','plus')},
+      async removeTrackFromSelectedPlaylist(track){
+        const index=(this.selectedPlaylist.tracks||[]).findIndex(t=>(t.videoId||t.name)=== (track.videoId||track.name));
+        if(index>=0)this.selectedPlaylist.tracks.splice(index,1);
+        await this.saveSelectedPlaylist();this.toast('Canción eliminada','trash-2');
+      },
+      async moveSelectedTrack(index,delta){
+        const tracks=this.filteredSelectedTracks();
+        const track=tracks[index];
+        if(!track)return;
+        const realIndex=(this.selectedPlaylist.tracks||[]).findIndex(t=>(t.videoId||t.name)===(track.videoId||track.name));
+        const next=realIndex+delta;
+        if(realIndex<0||next<0||next>=this.selectedPlaylist.tracks.length)return;
+        [this.selectedPlaylist.tracks[realIndex],this.selectedPlaylist.tracks[next]]=[this.selectedPlaylist.tracks[next],this.selectedPlaylist.tracks[realIndex]];
+        await this.saveSelectedPlaylist();
+      },
+      async shufflePlaylist(p){
+        const shuffled=[...(p.tracks||[])];
+        for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}
+        p.tracks=shuffled;
+        await fetch('/api/playlists/'+p.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+        await fetch('/api/playlist/'+p.id+'/play',{method:'POST'});this.startWeb();this.refresh();this.toast('Reproducción aleatoria iniciada','shuffle');
+      },
+      openPlaylistModal(){this.playlistDraft={name:'',dedication:''};this.playlistModal=true},
+      async createPlaylist(){if(!this.playlistDraft.name.trim()){this.toast('El nombre es obligatorio','circle-alert');return}await fetch('/api/playlists',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:this.playlistDraft.name.trim(),dedication:this.playlistDraft.dedication,tracks:[]})});this.playlistModal=false;await this.loadPlaylists();this.toast('Mixtape creada','cassette-tape')},
+      async deletePlaylist(p){if(p.id==='favorites'){this.toast('Canciones Favoritas está protegida','shield');return}await fetch('/api/playlists/'+p.id,{method:'DELETE'});await this.loadPlaylists();this.toast('Mixtape eliminada','trash-2')},
+      async playPlaylist(p){await fetch('/api/playlist/'+p.id+'/play',{method:'POST'});this.refresh();this.toast('Playlist enviada a reproducción','list-video')},
+      openAddPlaylist(item){this.pendingTrack=item;this.addPlaylistModal=true},
+      async addToPlaylist(p){if(!this.pendingTrack)return;const tracks=[...(p.tracks||[]),this.pendingTrack];await fetch('/api/playlists/'+p.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...p,tracks})});this.addPlaylistModal=false;this.pendingTrack=null;await this.loadPlaylists();this.toast('Agregado a '+p.name,'folder-plus')},
+      favorite(item){if(!this.favorites.some(v=>v.videoId===item.videoId)){this.favorites.push(item);localStorage.setItem('favorites',JSON.stringify(this.favorites));this.toast('Añadido a favoritas','heart')}else{this.toast('Ya está en favoritas','heart')}},
+      async loadLocal(){this.localFiles=await (await fetch('/api/local')).json()},
+      async uploadLocal(e){const f=e.target.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);const r=await fetch('/api/local/upload',{method:'POST',body:fd});if(r.ok){this.toast('Archivo subido','upload');await this.loadLocal()}else{this.toast('No se pudo subir','circle-alert')}},
+      async playLocal(name){await fetch('/api/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:'local',name,title:name})});this.startWeb()},
+      async saveCurrent(){if(this.status.current?.videoId){await fetch('/api/local/save/'+this.status.current.videoId,{method:'POST'});this.toast('Guardado iniciado','download')}else{this.toast('No hay pista seleccionada','circle-alert')}},
+      async loadLyrics(){
+        const videoId=this.status.current?.videoId;
+        if(!videoId){this.lyricsText='Letra no disponible para esta pista';this.expandedTab='lyrics';return}
+        if(this.lyricsLoading && this.lyricsVideoId===videoId)return;
+        this.lyricsVideoId=videoId;
+        this.lyricsLoading=true;
+        this.lyricsText='Buscando letra...';
+        this.expandedTab='lyrics';
+        try{
+          const r=await fetch('/api/lyrics/'+encodeURIComponent(videoId));
+          const data=await r.json().catch(()=>null);
+          if(r.ok && data){
+            this.lyricsText=data.available===false
+              ? 'Letra no disponible para esta pista'
+              : (data.lyrics || data.text || 'Letra no disponible para esta pista');
+          }else{
+            this.lyricsText='Letra no disponible para esta pista';
+          }
+        }catch(e){this.lyricsText='Letra no disponible para esta pista'}
+        finally{this.lyricsLoading=false}
+      },
+      saveGift(){localStorage.setItem('gift-dedication',this.dedication);localStorage.setItem('gift-seen','1');this.giftModal=false;this.toast('Dedicatoria guardada','heart')}
+    }
+  }
+  </script>
+</body>
+</html>

@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reproductor local</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg:#121212;
+      --card:#181818;
+      --soft:#282828;
+      --text:#fff;
+      --muted:#aaa;
+      --accent:#1db954;
+      --accent-rgb:29,185,84;
+      --lcd-bg:#07180d;
+      --lcd-text:#9cffba;
+      --button-radius:999px;
+      --neon-strength:0;
+    }
+
+    * { box-sizing:border-box; }
+    body {
+      margin:0;
+      background:var(--bg);
+      color:var(--text);
+      font-family:system-ui,sans-serif;
+      min-height:100vh;
+    }
+    main { max-width:850px; margin:auto; padding:18px 14px 150px; }
+
+    .topbar {
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:10px;
+    }
+    .brand-wrap { min-width:0; }
+    h1 { margin:4px 0 2px; font-size:24px; }
+    .gift-name-input {
+      width:min(360px,70vw);
+      padding:5px 8px;
+      font-family:"JetBrains Mono",monospace;
+      font-size:11px;
+      letter-spacing:.08em;
+      text-transform:uppercase;
+      background:transparent;
+    }
+
+    .view-picker {
+      display:flex;
+      gap:5px;
+      align-items:center;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+    .view-picker select {
+      background:var(--soft);
+      color:var(--text);
+      border:1px solid #555;
+      border-radius:8px;
+      padding:8px;
+    }
+
+    input {
+      width:100%;
+      border:0;
+      border-radius:9px;
+      padding:13px;
+      background:var(--soft);
+      color:var(--text);
+    }
+    button {
+      border:0;
+      border-radius:var(--button-radius);
+      padding:10px 14px;
+      background:var(--accent);
+      color:#fff;
+      font-weight:700;
+      cursor:pointer;
+      box-shadow:0 0 calc(var(--neon-strength)*18px) rgba(var(--accent-rgb),.35);
+    }
+    button.soft { background:var(--soft); }
+    .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
+    .tab { background:var(--soft); }
+    .tab.active { background:var(--accent); }
+    .panel { display:none; }
+    .panel.active { display:block; }
+    .search-row { display:flex; gap:8px; margin:12px 0; }
+    .search-row input { flex:1; }
+    .card {
+      display:grid;
+      grid-template-columns:64px 1fr auto;
+      gap:10px;
+      align-items:center;
+      background:var(--card);
+      border-radius:10px;
+      padding:8px;
+      margin:8px 0;
+    }
+    .card img { width:64px; height:64px; object-fit:cover; border-radius:7px; }
+    .card-title { font-weight:700; }
+    .muted { color:var(--muted); font-size:13px; }
+    #localSongs { list-style:none; padding:0; }
+    #localSongs li { display:flex; justify-content:space-between; align-items:center;
+      gap:8px; padding:10px 6px; border-bottom:1px solid #292929; }
+    .name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .now-active { color:var(--accent); }
+    #status { min-height:18px; color:var(--muted); }
+
+    .player {
+      position:fixed;
+      left:0; right:0; bottom:0;
+      background:var(--card);
+      border-top:1px solid #333;
+      padding:9px 14px;
+      z-index:20;
+    }
+    .player-inner { max-width:850px; margin:auto; }
+    .lcd {
+      display:grid;
+      grid-template-columns:minmax(0,1fr) auto;
+      gap:10px;
+      align-items:center;
+      background:var(--lcd-bg);
+      color:var(--lcd-text);
+      border:1px solid #2d3d39;
+      border-radius:5px;
+      padding:7px 10px;
+      margin-bottom:7px;
+      box-shadow:inset 0 0 14px #000,0 0 calc(var(--neon-strength)*14px) rgba(var(--accent-rgb),.35);
+      font-family:"JetBrains Mono","VT323",monospace;
+      text-shadow:0 0 calc(3px + var(--neon-strength)*5px) currentColor;
+    }
+    .lcd-meta { font-size:9px; letter-spacing:.12em; opacity:.85; }
+    #nowTitle { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; }
+    .eq { height:24px; display:flex; align-items:flex-end; gap:3px; }
+    .eq i { width:3px; height:5px; background:var(--lcd-text); opacity:.8; }
+    body.playing .eq i { animation:eq .55s ease-in-out infinite alternate; }
+    body.playing .eq i:nth-child(2n) { animation-duration:.38s; }
+    body.playing .eq i:nth-child(3n) { animation-duration:.72s; }
+    @keyframes eq { to { height:22px; } }
+
+    .now-row { display:grid; grid-template-columns:1fr auto auto; gap:8px;
+      align-items:center; margin-bottom:6px; }
+    .custom-controls { display:grid; grid-template-columns:auto 1fr auto auto; gap:8px;
+      align-items:center; }
+    .custom-controls input[type=range] { width:100%; accent-color:var(--accent); }
+    #timeline { width:100%; }
+    #elapsed { font-family:"JetBrains Mono",monospace; font-size:12px; min-width:96px; }
+    #volume { width:68px; }
+
+    .theme-modal {
+      position:fixed; right:14px; top:64px; z-index:50;
+      width:min(360px,calc(100vw - 28px));
+      background:var(--card);
+      border:1px solid #777;
+      border-radius:12px;
+      padding:14px;
+      box-shadow:0 18px 50px #000b;
+    }
+    .theme-modal[hidden] { display:none; }
+    .theme-modal h3 { margin:0 0 10px; }
+    .theme-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .theme-grid label { color:var(--muted); font-size:12px; }
+    .theme-grid input, .theme-grid select { margin-top:5px; padding:8px; }
+    .preset-row { display:flex; gap:5px; flex-wrap:wrap; margin-top:5px; }
+    .preset-row button { padding:6px 8px; font-size:11px; background:var(--soft); }
+    .modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
+
+    html[data-theme="y2k"] body,
+    body[data-theme="y2k"] {
+      --bg:#07182d;
+      --card:rgba(20,35,58,.96);
+      --soft:#263955;
+      --text:#f5fbff;
+      --muted:#adc1d6;
+      --accent:#39a9ff;
+      --lcd-bg:#071d35;
+      --lcd-text:#69e4ff;
+      background:
+        repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 4px),
+        repeating-linear-gradient(90deg,rgba(57,169,255,.025) 0 1px,transparent 1px 18px),
+        #07182d;
+    }
+    html[data-theme="y2k"] .card,
+    html[data-theme="y2k"] .player,
+    html[data-theme="y2k"] .theme-modal {
+      border:1px solid #aeb8c5;
+      box-shadow:inset 0 1px #fff9,inset 0 -1px #3f4d60,0 10px 30px #0008;
+      background:linear-gradient(145deg,rgba(43,67,98,.96),rgba(15,29,50,.96));
+    }
+    html[data-theme="y2k"] button,
+    html[data-theme="y2k"] .tab {
+      background-image:linear-gradient(to bottom,#ffffff38 0%,transparent 45%,#0002 100%);
+      border:1px solid #c6d2e1;
+    }
+    html[data-theme="y2k"] .lcd { border-color:#87e8ff; box-shadow:inset 0 0 18px #000,0 0 12px #39a9ff55; }
+
+    html[data-theme="custom"] body,
+    body[data-theme="custom"] { background:var(--custom-bg,var(--bg)); }
+
+    @media (max-width:620px) {
+      main { padding-left:10px; padding-right:10px; }
+      .topbar { align-items:flex-start; }
+      h1 { font-size:19px; }
+      .gift-name-input { width:230px; }
+      .custom-controls { grid-template-columns:auto 1fr auto; }
+      #volume { display:none; }
+      .now-row { grid-template-columns:1fr auto; }
+      #save { display:none; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <div class="brand-wrap">
+      <h1 id="brandTitle">Reproductor local</h1>
+      <input id="giftName" class="gift-name-input" value="FM PLAYER // PARA [NOMBRE]" aria-label="Encabezado personalizado">
+    </div>
+    <div class="view-picker">
+      <select id="themeMode" aria-label="Modo de vista">
+        <option value="default">Default</option>
+        <option value="y2k">Retro</option>
+        <option value="custom">Personalizado</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="youtube">Buscar</button>
+    <button class="tab" data-tab="local">Mi música local</button>
+  </div>
+
+  <section id="youtube" class="panel active">
+    <div class="search-row">
+      <input id="youtubeQuery" placeholder="Canción o artista">
+      <button id="youtubeSearch">Buscar</button>
+    </div>
+    <div id="youtubeStatus" class="muted"></div>
+    <div id="results"></div>
+  </section>
+
+  <section id="local" class="panel">
+    <form id="uploadForm">
+      <input type="file" accept=".mp3,audio/mpeg" required>
+      <button type="submit" style="margin-top:8px">Subir MP3</button>
+    </form>
+    <input id="localFilter" placeholder="Filtrar música local" style="margin-top:12px">
+    <ul id="localSongs"></ul>
+  </section>
+
+  <p id="status"></p>
+</main>
+
+<div id="themeModal" class="theme-modal" hidden>
+  <h3>Personalizar tema</h3>
+  <div class="theme-grid">
+    <label>Acento
+      <input id="customAccent" type="color" value="#39a9ff">
+      <div class="preset-row">
+        <button type="button" data-accent="#39a9ff">Azul Cyber</button>
+        <button type="button" data-accent="#ff4fc3">Rosa Y2K</button>
+        <button type="button" data-accent="#ff9d2e">Naranja Walkman</button>
+        <button type="button" data-accent="#b56cff">Morado Neón</button>
+      </div>
+    </label>
+    <label>Fondo
+      <input id="customBg" type="color" value="#121212">
+      <div class="preset-row">
+        <button type="button" data-bg="#121212">Oscuro</button>
+        <button type="button" data-bg="#777777">Gris metálico</button>
+        <button type="button" data-bg="#07182d">Azul noche</button>
+      </div>
+    </label>
+    <label>Botones
+      <select id="buttonShape">
+        <option value="round">Redondeado moderno</option>
+        <option value="retro">Cuadrado retro</option>
+      </select>
+    </label>
+    <label>Brillo neón
+      <select id="neonLevel">
+        <option value="0">Apagado</option>
+        <option value="1">Sutil</option>
+        <option value="3">Intenso</option>
+      </select>
+    </label>
+  </div>
+  <div class="modal-actions">
+    <button id="resetTheme" type="button" class="soft">Restablecer</button>
+    <button id="saveTheme" type="button">Guardar tema</button>
+  </div>
+</div>
+
+<div class="player">
+  <div class="player-inner">
+    <div class="lcd">
+      <div>
+        <div class="lcd-meta">LIVE // 128KBPS</div>
+        <div id="nowTitle">Cargando...</div>
+      </div>
+      <div class="eq" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+    </div>
+    <div class="now-row">
+      <div id="lcdTrackStatus" class="muted">STANDBY</div>
+      <button id="save" class="soft" title="Guardar pista YouTube">Guardar</button>
+      <button id="next">Siguiente</button>
+    </div>
+    <div class="custom-controls">
+      <button id="playPause" class="soft" type="button">Play</button>
+      <input id="timeline" type="range" min="0" max="100" value="0" aria-label="Tiempo">
+      <span id="elapsed">0:00 / LIVE</span>
+      <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volumen">
+    </div>
+    <audio id="player" preload="none" src="/stream"></audio>
+  </div>
+</div>
+
+<script>
+let localSongs = [];
+let currentYouTubeUrl = null;
+let trackStartedAt = 0;
+let trackDuration = 0;
+let renderedTrack = '';
+let timelineElapsed = 0;
+let timelineRunning = false;
+let youtubeResults = [];
+
+const THEME_KEY = 'fmPlayerTheme';
+const GIFT_KEY = 'fmPlayerGiftName';
+const DEFAULT_CUSTOM = {
+  accent:'#39a9ff',
+  bg:'#121212',
+  shape:'round',
+  neon:'0'
+};
+
+function rgbFromHex(hex) {
+  const value = hex.replace('#','');
+  return [0,2,4].map(i => parseInt(value.slice(i,i+2),16)).join(',');
+}
+
+function applyCustomTheme(settings) {
+  const accent = settings.accent || DEFAULT_CUSTOM.accent;
+  const bg = settings.bg || DEFAULT_CUSTOM.bg;
+  document.documentElement.style.setProperty('--accent',accent);
+  document.documentElement.style.setProperty('--accent-rgb',rgbFromHex(accent));
+  document.documentElement.style.setProperty('--custom-bg',bg);
+  document.documentElement.style.setProperty('--button-radius',settings.shape === 'retro' ? '3px' : '999px');
+  document.documentElement.style.setProperty('--neon-strength',settings.neon || '0');
+  document.getElementById('customAccent').value = accent;
+  document.getElementById('customBg').value = bg;
+  document.getElementById('buttonShape').value = settings.shape || 'round';
+  document.getElementById('neonLevel').value = settings.neon || '0';
+}
+
+function loadCustomTheme() {
+  try { return {...DEFAULT_CUSTOM,...JSON.parse(localStorage.getItem(THEME_KEY) || '{}')}; }
+  catch (_) { return {...DEFAULT_CUSTOM}; }
+}
+
+function applyTheme(mode) {
+  document.documentElement.dataset.theme = mode;
+  document.getElementById('themeMode').value = mode;
+  if (mode === 'custom') {
+    applyCustomTheme(loadCustomTheme());
+  } else {
+    document.documentElement.style.removeProperty('--accent');
+    document.documentElement.style.removeProperty('--accent-rgb');
+    document.documentElement.style.removeProperty('--custom-bg');
+    document.documentElement.style.removeProperty('--button-radius');
+    document.documentElement.style.removeProperty('--neon-strength');
+  }
+  localStorage.setItem('fmPlayerMode',mode);
+  document.getElementById('themeModal').hidden = mode !== 'custom';
+}
+
+function formatTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole/60)}:${String(whole%60).padStart(2,'0')}`;
+}
+
+function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '';
+  const whole = Math.floor(seconds);
+  return `${String(Math.floor(whole/60)).padStart(2,'0')}:${String(whole%60).padStart(2,'0')}`;
+}
+
+async function startBrowserStream() {
+  const player = document.getElementById('player');
+  player.pause();
+  player.src = '/stream?t=' + Date.now();
+  player.load();
+  try { await player.play(); }
+  catch (_) { document.getElementById('status').textContent = 'Pulsa Play en el reproductor'; }
+}
+
+function setTab(name) {
+  document.querySelectorAll('.tab').forEach(button =>
+    button.classList.toggle('active',button.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach(panel =>
+    panel.classList.toggle('active',panel.id === name));
+}
+
+document.querySelectorAll('.tab').forEach(button =>
+  button.addEventListener('click',() => setTab(button.dataset.tab)));
+
+async function refreshState() {
+  try {
+    const response = await fetch('/api/state',{cache:'no-store'});
+    const data = await response.json();
+    localSongs = data.songs || [];
+    document.getElementById('nowTitle').textContent = data.current || 'Sin pista';
+    document.getElementById('lcdTrackStatus').textContent =
+      data.current && data.current !== 'Sin pista' ? 'NOW PLAYING' : 'STANDBY';
+    const trackKey = data.source + ':' + (data.current || '');
+    if (trackKey !== renderedTrack) {
+      renderedTrack = trackKey;
+      trackStartedAt = Date.now();
+      trackDuration = Number(data.duration) || 0;
+      timelineElapsed = 0;
+      timelineRunning = !document.getElementById('player').paused;
+      document.getElementById('timeline').value = 0;
+    }
+    renderLocal();
+  } catch (_) {
+    document.getElementById('nowTitle').textContent = 'No se pudo consultar el servidor';
+  }
+}
+
+function renderLocal() {
+  const filter = document.getElementById('localFilter').value.toLowerCase();
+  const current = document.getElementById('nowTitle').textContent;
+  const list = document.getElementById('localSongs');
+  list.replaceChildren();
+  localSongs
+    .filter(name => name.toLowerCase().includes(filter))
+    .forEach(name => {
+      const li = document.createElement('li');
+      const label = document.createElement('span');
+      label.className = 'name';
+      label.textContent = name;
+      if (name.replace(/\.mp3$/i,'') === current) label.classList.add('now-active');
+      const button = document.createElement('button');
+      button.textContent = 'Reproducir';
+      button.onclick = () => playLocal(name);
+      li.append(label,button);
+      list.append(li);
+    });
+}
+
+async function playLocal(name) {
+  const response = await fetch('/api/play',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name})
+  });
+  if (!response.ok) document.getElementById('status').textContent =
+    (await response.json()).error || 'No se pudo reproducir';
+  await startBrowserStream();
+  setTimeout(refreshState,300);
+}
+
+document.getElementById('localFilter').addEventListener('input',renderLocal);
+
+async function searchYouTube() {
+  const query = document.getElementById('youtubeQuery').value.trim();
+  if (!query) return;
+  document.getElementById('youtubeStatus').textContent = 'Buscando...';
+  const response = await fetch('/search?q=' + encodeURIComponent(query));
+  const data = await response.json();
+  document.getElementById('youtubeStatus').textContent = data.error || '';
+  youtubeResults = Array.isArray(data) ? data : [];
+  const results = document.getElementById('results');
+  results.replaceChildren();
+  youtubeResults.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const image = document.createElement('img');
+    image.src = item.thumbnail || '';
+    const info = document.createElement('div');
+    const title = document.createElement('div');
+    title.className = 'card-title';
+    title.textContent = item.title || 'Sin título';
+    const duration = document.createElement('div');
+    duration.className = 'muted';
+    duration.textContent = Number.isFinite(Number(item.duration))
+      ? formatDuration(Number(item.duration))
+      : '';
+    info.append(title,duration);
+    const button = document.createElement('button');
+    button.textContent = 'Reproducir';
+    button.onclick = () => playYouTube(item);
+    card.append(image,info,button);
+    results.append(card);
+  });
+}
+
+document.getElementById('youtubeSearch').addEventListener('click',searchYouTube);
+document.getElementById('youtubeQuery').addEventListener('keydown',event => {
+  if (event.key === 'Enter') searchYouTube();
+});
+
+async function playYouTube(item) {
+  currentYouTubeUrl = item.url;
+  const response = await fetch('/api/youtube/play',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      url:item.url,title:item.title,thumbnail:item.thumbnail,duration:item.duration
+    })
+  });
+  if (!response.ok) document.getElementById('status').textContent =
+    (await response.json()).error || 'No se pudo reproducir';
+  await startBrowserStream();
+  setTimeout(refreshState,300);
+}
+
+document.getElementById('next').addEventListener('click',async () => {
+  const currentIndex = youtubeResults.findIndex(item => item.url === currentYouTubeUrl);
+  if (currentIndex >= 0 && youtubeResults[currentIndex + 1]) {
+    await playYouTube(youtubeResults[currentIndex + 1]);
+  } else {
+    await fetch('/api/next',{method:'POST'});
+    await startBrowserStream();
+  }
+  setTimeout(refreshState,300);
+});
+
+document.getElementById('playPause').addEventListener('click',async () => {
+  const player = document.getElementById('player');
+  if (player.paused) {
+    await player.play();
+  } else {
+    player.pause();
+  }
+});
+
+document.getElementById('volume').addEventListener('input',event => {
+  document.getElementById('player').volume = Number(event.target.value);
+});
+
+document.getElementById('timeline').addEventListener('input',event => {
+  if (!trackDuration) return;
+  const elapsed = trackDuration * Number(event.target.value)/100;
+  trackStartedAt = Date.now()-elapsed*1000;
+  timelineElapsed = elapsed;
+});
+
+const player = document.getElementById('player');
+player.addEventListener('play',() => {
+  document.body.classList.add('playing');
+  if (!timelineRunning) {
+    trackStartedAt = Date.now()-timelineElapsed*1000;
+    timelineRunning = true;
+  }
+});
+player.addEventListener('pause',() => {
+  document.body.classList.remove('playing');
+  if (timelineRunning) {
+    timelineElapsed = Math.max(0,(Date.now()-trackStartedAt)/1000);
+    timelineRunning = false;
+  }
+});
+player.addEventListener('ended',() => document.body.classList.remove('playing'));
+
+setInterval(() => {
+  document.getElementById('playPause').textContent = player.paused ? 'Play' : 'Pause';
+  if (!trackStartedAt) return;
+  const elapsed = timelineRunning
+    ? (Date.now()-trackStartedAt)/1000
+    : timelineElapsed;
+  if (trackDuration > 0) {
+    const bounded = Math.min(elapsed,trackDuration);
+    document.getElementById('timeline').value = String(bounded*100/trackDuration);
+    document.getElementById('elapsed').textContent =
+      `${formatTime(bounded)} / ${formatTime(trackDuration)}`;
+  } else {
+    document.getElementById('timeline').value = 0;
+    document.getElementById('elapsed').textContent = `${formatTime(elapsed)} / LIVE`;
+  }
+},500);
+
+document.getElementById('save').addEventListener('click',async () => {
+  if (!currentYouTubeUrl) {
+    document.getElementById('status').textContent = 'Selecciona una pista de YouTube primero';
+    return;
+  }
+  const response = await fetch('/api/save',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({url:currentYouTubeUrl})
+  });
+  const data = await response.json();
+  document.getElementById('status').textContent =
+    data.error || 'Guardado iniciado en segundo plano';
+});
+
+document.getElementById('uploadForm').addEventListener('submit',async event => {
+  event.preventDefault();
+  const file = event.target.querySelector('input[type=file]').files[0];
+  if (!file) return;
+  const form = new FormData();
+  form.append('file',file);
+  const response = await fetch('/api/upload',{method:'POST',body:form});
+  const data = await response.json();
+  document.getElementById('status').textContent = data.error || 'MP3 subido';
+  event.target.reset();
+  refreshState();
+});
+
+document.getElementById('themeMode').addEventListener('change',event => applyTheme(event.target.value));
+
+document.querySelectorAll('[data-accent]').forEach(button => button.addEventListener('click',() => {
+  document.getElementById('customAccent').value = button.dataset.accent;
+  applyCustomTheme({...loadCustomTheme(),accent:button.dataset.accent});
+}));
+
+document.querySelectorAll('[data-bg]').forEach(button => button.addEventListener('click',() => {
+  document.getElementById('customBg').value = button.dataset.bg;
+  applyCustomTheme({...loadCustomTheme(),bg:button.dataset.bg});
+}));
+
+['customAccent','customBg','buttonShape','neonLevel'].forEach(id => {
+  document.getElementById(id).addEventListener('change',() => applyCustomTheme({
+    accent:document.getElementById('customAccent').value,
+    bg:document.getElementById('customBg').value,
+    shape:document.getElementById('buttonShape').value,
+    neon:document.getElementById('neonLevel').value
+  }));
+});
+
+document.getElementById('saveTheme').addEventListener('click',() => {
+  localStorage.setItem(THEME_KEY,JSON.stringify({
+    accent:document.getElementById('customAccent').value,
+    bg:document.getElementById('customBg').value,
+    shape:document.getElementById('buttonShape').value,
+    neon:document.getElementById('neonLevel').value
+  }));
+  applyTheme('custom');
+  document.getElementById('status').textContent = 'Tema personalizado guardado';
+});
+
+document.getElementById('resetTheme').addEventListener('click',() => {
+  localStorage.removeItem(THEME_KEY);
+  applyCustomTheme({...DEFAULT_CUSTOM});
+  document.getElementById('status').textContent = 'Tema personalizado restablecido';
+});
+
+const giftName = document.getElementById('giftName');
+giftName.value = localStorage.getItem(GIFT_KEY) || 'FM PLAYER // PARA [Karol Valeria]';
+document.getElementById('brandTitle').textContent = giftName.value;
+giftName.addEventListener('input',() => {
+  document.getElementById('brandTitle').textContent = giftName.value || 'FM PLAYER';
+  localStorage.setItem(GIFT_KEY,giftName.value);
+});
+
+applyTheme(localStorage.getItem('fmPlayerMode') || 'default');
+refreshState();
+setInterval(refreshState,2500);
+</script>
+</body>
+</html>
