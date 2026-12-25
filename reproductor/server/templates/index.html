@@ -641,6 +641,8 @@
       detailSearchOpen:false,detailSearchQuery:'',detailResults:[],
       favoriteIds:[],
       elapsedSec:0,durationSec:0,isDraggingTimeline:false,isPlaying:false,directLocal:false,
+      _serverElapsed:0,_serverTime:0,_tickTimer:null,
+      _playlistQueue:null,_playlistIdx:0,
       youtubePanel:false,youtubePlayer:null,youtubeReady:false,youtubeTimer:null,localResumeName:'',
       applePanel:false,appleUrl:'',appleUrlInput:'',
       activeSource:'local',
@@ -655,12 +657,20 @@
           player.addEventListener('timeupdate',()=>{if(this.directLocal&&!this.isDraggingTimeline)this.elapsedSec=Math.floor(player.currentTime||0)});
           player.addEventListener('play',()=>{this.webPlaying=true;this.isPlaying=true;document.body.classList.add('playing');this.refreshIcons()});
           player.addEventListener('pause',()=>{this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons()});
-          player.addEventListener('ended',()=>{this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();if(this.activeSource==='local'){this.next()}});
+          player.addEventListener('ended',()=>{this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();if(this._playlistQueue){this.playlistNext()}else if(this.activeSource==='local'){this.next()}});
         }
         this.setTheme(this.theme);await this.refresh();await this.loadPlaylists();await this.loadLocal();
         this.setupYouTube();
         setInterval(()=>this.refresh(),2500);
-        setInterval(()=>{if(this.isPlaying&&!this.isDraggingTimeline)this.elapsedSec=Math.min(this.durationSec||0,this.elapsedSec+1)},1000);
+        this._tickTimer=setInterval(()=>{
+          if(!this.isPlaying||this.isDraggingTimeline)return;
+          if(this.activeSource==='youtube'||this.directLocal)return;
+          if(this._serverTime>0){
+            const now=Date.now()/1000;
+            const interp=this._serverElapsed+(now-this._serverTime);
+            this.elapsedSec=Math.min(Math.floor(interp),this.durationSec||99999);
+          }
+        },250);
         setInterval(()=>{
           if(this.theme==='winamp'&&this.isPlaying){
             document.querySelectorAll('.wa-viz-bar').forEach(b=>{b.style.height=(4+Math.random()*30)+'px'});
@@ -768,7 +778,10 @@
           if(t){
             this.durationSec=Number(t.duration_sec||this.status.duration_sec||0);
             if(!this.isDraggingTimeline&&this.status.status==='LIVE'){
-              this.elapsedSec=Number(this.status.elapsed_sec||this.status.elapsed||0);
+              const srvE=Number(this.status.elapsed_sec||this.status.elapsed||0);
+              this._serverElapsed=srvE;
+              this._serverTime=Date.now()/1000;
+              this.elapsedSec=srvE;
             }
             if(this.status.status==='LIVE'&&!this.webPlaying){
               const p=document.getElementById('webPlayer');
@@ -817,7 +830,7 @@
                 clearInterval(this.youtubeTimer);this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();
               }else if(e.data===YT.PlayerState.ENDED){
                 clearInterval(this.youtubeTimer);this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();
-                this.closeAllExternal();
+                if(!this.playlistNext())this.closeAllExternal();
               }
             }
           }
@@ -863,12 +876,14 @@
       async seek(s){
         if(this.activeSource==='youtube'&&this.youtubePlayer){this.youtubePlayer.seekTo(Number(s)||0,true);this.elapsedSec=Number(s)||0;return}
         if(this.activeSource==='apple')return;
+        this._serverTime=0;this.elapsedSec=Math.floor(Number(s)||0);
         await fetch('/api/seek',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:Math.max(0,Math.floor(Number(s)||0))})});await this.reloadStream();await this.refresh();
       },
       async seekTo(s){await this.seek(s)},
       async previous(){if(this.activeSource!=='local'){this.closeAllExternal();return}await fetch('/api/prev',{method:'POST'});this.elapsedSec=0;await this.reloadStream();await this.refresh()},
       async stopPlayback(){
         if(this.activeSource!=='local'){this.closeAllExternal();return}
+        this._serverTime=0;this._serverElapsed=0;this.elapsedSec=0;this._playlistQueue=null;
         await fetch('/api/stop',{method:'POST'});this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');
         const p=document.getElementById('webPlayer');if(p)p.pause();this.refreshIcons();
       },
@@ -900,7 +915,26 @@
       openPlaylistModal(){this.playlistDraft={name:'',dedication:''};this.playlistModal=true},
       async createPlaylist(){if(!this.playlistDraft.name.trim()){this.toast('El nombre es obligatorio','circle-alert');return}await fetch('/api/playlists',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:this.playlistDraft.name.trim(),dedication:this.playlistDraft.dedication,tracks:[]})});this.playlistModal=false;await this.loadPlaylists();this.toast('Mixtape creada','cassette-tape')},
       async deletePlaylist(p){if(p.id==='favorites'){this.toast('Canciones Favoritas esta protegida','shield');return}await fetch('/api/playlists/'+p.id,{method:'DELETE'});await this.loadPlaylists();this.toast('Mixtape eliminada','trash-2')},
-      async playPlaylist(p){await fetch('/api/playlist/'+p.id+'/play',{method:'POST'});this.refresh();this.toast('Playlist enviada a reproduccion','list-video')},
+      async playPlaylist(p){
+        const tracks=(p.tracks||[]);
+        if(!tracks.length){this.toast('Playlist vacia','circle-alert');return}
+        const locals=tracks.filter(t=>t.source==='local'||t.name);
+        const ytTracks=tracks.filter(t=>!t.source||t.source==='youtube');
+        if(locals.length&&!ytTracks.length){
+          await fetch('/api/playlist/'+p.id+'/play',{method:'POST'});
+          this.startWeb();this.refresh();this.toast('Reproduciendo playlist','list-video');return;
+        }
+        this._playlistQueue=[...tracks];
+        this._playlistIdx=0;
+        await this.play(this._playlistQueue[0]);
+        this.toast('Reproduciendo playlist ('+tracks.length+' pistas)','list-video');
+      },
+      async playlistNext(){
+        if(!this._playlistQueue||!this._playlistQueue.length)return false;
+        this._playlistIdx=(this._playlistIdx||0)+1;
+        if(this._playlistIdx>=this._playlistQueue.length){this._playlistQueue=null;return false}
+        await this.play(this._playlistQueue[this._playlistIdx]);return true;
+      },
       openAddPlaylist(item){this.pendingTrack=item;this.addPlaylistModal=true},
       async addToPlaylist(p){if(!this.pendingTrack)return;const tr=[...(p.tracks||[]),this.pendingTrack];await fetch('/api/playlists/'+p.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...p,tracks:tr})});this.addPlaylistModal=false;this.pendingTrack=null;await this.loadPlaylists();this.toast('Agregado a '+p.name,'folder-plus')},
       async loadLocal(){this.localFiles=await(await fetch('/api/local')).json()},
