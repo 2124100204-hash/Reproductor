@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+playlists.json
+*.egg-info/
+dist/
+build/
+.env
