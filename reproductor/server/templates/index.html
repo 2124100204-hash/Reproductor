@@ -288,7 +288,7 @@
             <div class="min-w-0 flex-1">
               <div class="truncate text-sm font-semibold" x-text="item.title"></div>
               <div class="truncate text-xs" style="color:var(--muted)" x-text="item.artist||''"></div>
-              <div class="text-xs" style="color:var(--muted)" x-text="(item.album||'Sencillo')+' . '+formatDuration(item.duration)"></div>
+              <div class="text-xs" style="color:var(--muted)" x-text="(item.album||'Sencillo')+' . '+formatDuration(item.duration_sec||item.duration)"></div>
               <div class="mt-3 flex gap-2">
                 <button title="Reproducir" @click="play(item)" class="icon-btn accent"><i data-lucide="play" class="h-4"></i></button>
                 <button title="+ Cola" @click="enqueue(item)" class="icon-btn"><i data-lucide="list-plus" class="h-4"></i></button>
@@ -396,7 +396,7 @@
           <button @click="toggleWeb()" class="icon-btn accent" title="Play/Pausa"><i :data-lucide="webPlaying?'pause':'play'" class="h-5"></i></button>
           <button @click="next()" :disabled="nextLoading" class="icon-btn" title="Siguiente"><i data-lucide="skip-forward" class="h-5"></i></button>
         </div>
-        <div class="mt-1 flex w-full items-center gap-2"><span class="text-[10px]" x-text="formatElapsed(status.elapsed)"></span><input type="range" min="0" :max="status.current?.duration||100" :value="status.elapsed||0" @change="seek($event.target.value)" class="min-w-0 flex-1"><span class="text-[10px]" x-text="formatElapsed(status.current?.duration||0)"></span></div>
+        <div class="mt-1 flex w-full items-center gap-2"><span class="text-[10px]" x-text="formatTime(elapsedSec)"></span><input type="range" min="0" :max="Math.max(durationSec,1)" :value="elapsedSec" @input="isDraggingTimeline=true;elapsedSec=Number($event.target.value)" @change="seekTo($event.target.value);isDraggingTimeline=false" class="min-w-0 flex-1"><span class="text-[10px]" x-text="formatTime(durationSec)"></span></div>
       </div>
       <div class="flex items-center justify-end gap-2">
         <button @click="toggleFavorite(status.current)" :class="isFavorite(status.current?.videoId)?'favorite-on':'favorite-off'" class="icon-btn" title="Favorito"><i data-lucide="heart" class="h-5 w-5"></i></button>
@@ -655,7 +655,7 @@
           player.addEventListener('timeupdate',()=>{if(this.directLocal&&!this.isDraggingTimeline)this.elapsedSec=Math.floor(player.currentTime||0)});
           player.addEventListener('play',()=>{this.webPlaying=true;this.isPlaying=true;document.body.classList.add('playing');this.refreshIcons()});
           player.addEventListener('pause',()=>{this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons()});
-          player.addEventListener('ended',()=>{this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons()});
+          player.addEventListener('ended',()=>{this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();if(this.activeSource==='local'){this.next()}});
         }
         this.setTheme(this.theme);await this.refresh();await this.loadPlaylists();await this.loadLocal();
         this.setupYouTube();
@@ -741,10 +741,13 @@
       truncateTitle(v,l){const t=v||'MIX TAPE';return t.length>l?t.slice(0,l)+'\u2026':t},
       coverFallback(el,vid){if(!vid||el.dataset.fallback){el.style.display='none';return}el.dataset.fallback='1';el.src='https://i.ytimg.com/vi/'+vid+'/hqdefault.jpg'},
       isFavorite(track){
-        const vid=typeof track==='string'?track:(track&&track.videoId);
-        if(this.favoriteIds&&this.favoriteIds.length)return !!vid&&this.favoriteIds.map(String).includes(String(vid));
+        if(!track)return false;
+        const vid=typeof track==='string'?track:(track.videoId||track.id||'');
+        if(!vid)return false;
+        const vidStr=String(vid);
+        if(this.favoriteIds&&this.favoriteIds.length)return this.favoriteIds.includes(vidStr);
         const fav=(this.playlists||[]).find(p=>p.id==='favorites');
-        return !!vid&&!!(fav?.tracks||[]).some(t=>String(t.videoId||t.id||'')===String(vid));
+        return !!(fav?.tracks||[]).some(t=>String(t.videoId||t.id||'')===vidStr);
       },
       async toggleFavorite(track){
         const vid=track?.videoId||track?.id;
@@ -759,12 +762,22 @@
       async refresh(){
         try{
           const r=await fetch('/api/status');const prev=this.status.current?.videoId;this.status=await r.json();
-          if(this.activeSource!=='local'||this.directLocal)return;
+          if(this.activeSource!=='local')return;
+          if(this.directLocal)return;
           const t=this.status.current_track||this.status.current;
-          if(t){this.durationSec=Number(t.duration_sec||this.status.duration_sec||0);if(!this.isDraggingTimeline&&this.status.status==='LIVE')this.elapsedSec=Number(this.status.elapsed_sec||this.status.elapsed||0)}
+          if(t){
+            this.durationSec=Number(t.duration_sec||this.status.duration_sec||0);
+            if(!this.isDraggingTimeline&&this.status.status==='LIVE'){
+              this.elapsedSec=Number(this.status.elapsed_sec||this.status.elapsed||0);
+            }
+            if(this.status.status==='LIVE'&&!this.webPlaying){
+              const p=document.getElementById('webPlayer');
+              if(p&&p.paused){p.play().catch(()=>{})}
+            }
+          }
           if(this.status.current?.videoId&&prev!==this.status.current.videoId){this.lyricsVideoId=null;if(this.expandedTab==='lyrics')this.loadLyrics()}
           await this.ensureRadio();
-        }catch(e){this.toast('Servidor no disponible','wifi-off')}
+        }catch(e){}
       },
       async ensureRadio(){
         const vid=this.status.current?.videoId;
@@ -775,7 +788,17 @@
       selectExpandedTab(tab){this.expandedTab=tab;this.refreshIcons();if(tab==='lyrics')this.loadLyrics()},
       setVolume(){const p=document.getElementById('webPlayer');this.volumeMuted=Number(this.volume)<=0;if(p)p.volume=this.volumeMuted?0:Number(this.volume);localStorage.setItem('player-volume',String(this.volume))},
       toggleMute(){const p=document.getElementById('webPlayer');this.volumeMuted=!this.volumeMuted;if(this.volumeMuted){if(p)p.volume=0}else{if(Number(this.volume)<=0)this.volume=0.8;if(p)p.volume=Number(this.volume);localStorage.setItem('player-volume',String(this.volume))}},
-      async search(){const r=await fetch('/api/search?q='+encodeURIComponent(this.query));const d=await r.json();this.results=Array.isArray(d)?d:[];if(this.query&&!this.history.includes(this.query)){this.history.unshift(this.query);this.history=this.history.slice(0,8);localStorage.setItem('search-history',JSON.stringify(this.history))}this.refreshIcons()},
+      async search(){
+        if(!this.query.trim()){this.toast('Escribe algo para buscar','circle-alert');return}
+        this.results=[];this.toast('Buscando...','search');
+        try{
+          const r=await fetch('/api/search?q='+encodeURIComponent(this.query));
+          const d=await r.json();this.results=Array.isArray(d)?d:[];
+          if(!this.results.length)this.toast('Sin resultados para "'+this.query+'"','circle-alert');
+        }catch(e){this.toast('Error en la busqueda','wifi-off')}
+        if(this.query&&!this.history.includes(this.query)){this.history.unshift(this.query);this.history=this.history.slice(0,8);localStorage.setItem('search-history',JSON.stringify(this.history))}
+        this.refreshIcons();
+      },
 
       setupYouTube(){if(window.YT&&window.YT.Player){this.createYouTubePlayer();return}window.onYouTubeIframeAPIReady=()=>this.createYouTubePlayer()},
       createYouTubePlayer(){
@@ -790,8 +813,11 @@
                 this.durationSec=Math.floor(this.youtubePlayer.getDuration()||0);
                 clearInterval(this.youtubeTimer);
                 this.youtubeTimer=setInterval(()=>{if(this.activeSource==='youtube'&&this.youtubePlayer){this.elapsedSec=Math.floor(this.youtubePlayer.getCurrentTime()||0);this.durationSec=Math.floor(this.youtubePlayer.getDuration()||0)}},500);
-              }else if(e.data===YT.PlayerState.PAUSED||e.data===YT.PlayerState.ENDED){
+              }else if(e.data===YT.PlayerState.PAUSED){
                 clearInterval(this.youtubeTimer);this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();
+              }else if(e.data===YT.PlayerState.ENDED){
+                clearInterval(this.youtubeTimer);this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();
+                this.closeAllExternal();
               }
             }
           }
@@ -816,8 +842,18 @@
         this.refreshIcons();
       },
 
-      async play(item){if(item?.source==='apple'||item?.appleUrl)this.playApple(item);else this.playExternal(item)},
-      async enqueue(item){await fetch('/api/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)});this.refresh();this.toast('Agregado a la cola','list-plus')},
+      async play(item){
+        if(!item)return;
+        if(item.source==='apple'||item.appleUrl){this.playApple(item);return}
+        if(item.source==='local'||item.name){this.playLocal(item.name||item.title);return}
+        this.playExternal(item);
+      },
+      async enqueue(item){
+        if(!item)return;
+        const r=await fetch('/api/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)});
+        const d=await r.json().catch(()=>null);
+        this.refresh();this.toast('Agregado a la cola','list-plus');
+      },
       async next(){
         if(this.nextLoading)return;this.nextLoading=true;
         try{if(this.activeSource!=='local'){this.closeAllExternal();return}await fetch('/api/next',{method:'POST'});await this.reloadStream();await this.refresh()}

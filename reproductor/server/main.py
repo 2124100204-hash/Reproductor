@@ -640,15 +640,52 @@ async def search(q: str = ""):
 
     try:
         results = await asyncio.to_thread(ytmusic_search)
-    except Exception:
-        results = await asyncio.to_thread(fallback_search, query)
+    except Exception as exc:
+        try:
+            results = await asyncio.to_thread(fallback_search, query)
+        except Exception:
+            results = []
+        if not results:
+            radio.notice = f"Busqueda temporalmente no disponible: {exc}"
     search_cache[key] = (time.monotonic(), results)
     return results
 
 
 def fallback_search(query):
-    # No yt-dlp fallback is available in the hybrid architecture.
-    return []
+    if not YTMusic:
+        return []
+    try:
+        ytmusic = YTMusic()
+        data = ytmusic.search(query, filter="videos", limit=8)
+        results = []
+        for item in data:
+            vid = item.get("videoId")
+            if not vid:
+                continue
+            artists = item.get("artists") or []
+            artist = ", ".join(
+                a.get("name", "") for a in artists if isinstance(a, dict)
+            )
+            thumbs = item.get("thumbnails") or []
+            seconds = item.get("duration_seconds")
+            if seconds is None and item.get("duration"):
+                parts = str(item["duration"]).split(":")
+                try:
+                    seconds = sum(int(v) * (60 ** i) for i, v in enumerate(reversed(parts)))
+                except ValueError:
+                    seconds = None
+            results.append(normalize_track({
+                "videoId": vid,
+                "title": item.get("title", "").strip() or "Sin titulo",
+                "artists": item.get("artists") or ([{"name": artist}] if artist else []),
+                "album": item.get("album"),
+                "duration_seconds": seconds,
+                "thumbnails": thumbs,
+                "thumbnail": (thumbs[-1].get("url") if thumbs else ""),
+            }))
+        return results
+    except Exception:
+        return []
 
 
 @app.get("/api/lyrics/{video_id}")
@@ -687,12 +724,21 @@ async def lyrics(video_id: str):
 
 @app.post("/api/radio/{video_id}")
 async def radio_mode(video_id: str):
-    radio.radio_enabled = False
+    radio.radio_enabled = not radio.radio_enabled
+    added = []
+    if radio.radio_enabled and not radio.queue:
+        try:
+            tracks = await fill_radio(video_id)
+            for t in tracks:
+                if t.get("videoId") != video_id:
+                    radio.queue.append(t)
+                    added.append(t)
+        except Exception as exc:
+            radio.notice = f"Radio: {exc}"
     return {
         "ok": True,
-        "external": True,
-        "radio": "external",
-        "message": "El modo radio externo se maneja desde el reproductor web.",
+        "radio": radio.radio_enabled,
+        "added": len(added),
         "queue": list(radio.queue),
     }
 
@@ -727,13 +773,22 @@ def validate_track(track):
 @app.post("/api/play")
 async def play(track: dict):
     normalized = validate_track(track)
-    if normalized.get("source") in ("youtube", "apple") or track.get("source") in ("youtube", "apple") or track.get("videoId"):
+    source = normalized.get("source") or track.get("source", "")
+    if source == "apple":
         return {
             "ok": True,
             "external": True,
-            "message": "Reproducción externa gestionada por el navegador.",
+            "message": "Reproducción Apple Music gestionada por el navegador.",
             "current_track": normalize_track(track),
         }
+    if source == "youtube" and track.get("external_only"):
+        return {
+            "ok": True,
+            "external": True,
+            "message": "Reproducción YouTube gestionada por el navegador.",
+            "current_track": normalize_track(track),
+        }
+    normalized_status = normalize_track(normalized)
     radio.notice = ""
     radio.play_now_generation += 1
     radio.queue.clear()
@@ -743,10 +798,10 @@ async def play(track: dict):
     radio.elapsed_seconds = 0.0
     radio.seek_offset = 0
     radio.started_at = time.time()
-    await reset_transport()
-    normalized_status = normalize_track(normalized)
+    push_history(normalized)
     return {
         "ok": True,
+        "external": True,
         "current_track": normalized_status,
         "elapsed_sec": 0,
         "duration_sec": normalized_status.get("duration_sec", 0),
