@@ -2,13 +2,21 @@
 <html lang="es" data-theme="default">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#121212">
+  <meta name="description" content="Reproductor de musica retro — sin fines de lucro, para todos.">
   <title>MIX_TAPE PLAYER</title>
   <link rel="icon" href="/favicon.ico">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <script src="https://cdn.tailwindcss.com"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://www.youtube.com/iframe_api"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=VT323&display=swap" rel="stylesheet">
@@ -224,6 +232,47 @@
     .wa-pl-item:hover .wa-pl-rm{opacity:1}
     .wa-pl-empty{padding:12px;text-align:center;font-family:"VT323",monospace;color:#557755;font-size:13px}
     .wa-pl-titlebar{display:flex;align-items:center;justify-content:space-between;padding:3px 6px;background:#2a4a2a;border-bottom:1px solid #111;font-size:10px;color:#9cffba;font-weight:700}
+
+    /* ═══ MOBILE ═══ */
+    @media(max-width:640px){
+      .top-shell h1{font-size:14px}
+      .top-shell .flex-wrap{gap:4px}
+      .top-shell select,.top-shell .surface{font-size:10px;padding:4px 6px}
+      .bottom-player .grid{grid-template-columns:1fr!important;gap:8px;padding:8px 12px}
+      .bottom-player .flex.items-center.justify-end{justify-content:center;flex-wrap:wrap;gap:6px}
+      .bottom-player input[type=range]{width:60px}
+      nav.grid-cols-5 span{font-size:9px}
+      nav.grid-cols-5 [data-lucide]{width:18px;height:18px}
+      .icon-btn{width:44px;height:44px;min-width:44px;min-height:44px}
+      .now-expanded .grid{grid-template-columns:1fr!important}
+      .now-expanded aside{margin-top:12px}
+      .wa-shell{width:100%}
+      .wa-ctrl{width:44px;height:36px}
+      .wa-ctrl.wa-play-btn{width:52px}
+      .youtube-panel,.apple-panel{right:0;left:0;width:100%!important;max-width:100%!important;top:auto;bottom:110px;border-radius:8px 8px 0 0}
+      .cassette{width:100%;border-radius:12px}
+      .vinyl-wrap{width:70vw}
+      .modal-card{padding:14px;width:calc(100vw - 20px)}
+      .art-fallback.relative.h-20{height:64px;width:64px}
+      article.surface.flex.gap-3.p-3{padding:8px;gap:8px}
+    }
+    @media(max-width:380px){
+      nav.grid-cols-6{grid-template-columns:repeat(6,1fr);gap:0}
+      nav.grid-cols-6 span{display:none}
+      nav.grid-cols-6 button{padding:8px 2px}
+      .bottom-player .lcd{padding:6px 8px}
+      .wa-time{font-size:28px;min-width:75px}
+    }
+    @supports(padding:env(safe-area-inset-bottom)){
+      .bottom-player{padding-bottom:env(safe-area-inset-bottom)}
+    }
+
+    /* ═══ SHARE / QR ═══ */
+    .qr-container{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px}
+    .qr-container canvas{border-radius:8px;background:#fff;padding:8px}
+    .share-url{font-family:"JetBrains Mono",monospace;font-size:16px;font-weight:700;color:var(--accent);word-break:break-all;text-align:center}
+    .share-copy{cursor:pointer;padding:8px 16px;border-radius:var(--radius);background:var(--accent);color:#fff;font-weight:700;border:none;font-size:14px}
+    .listeners-count{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px}
   </style>
 </head>
 <body x-data="playerApp()" x-init="init()" x-cloak>
@@ -244,11 +293,12 @@
   </header>
 
   <main class="mx-auto max-w-6xl px-3 pb-40 pt-4">
-    <nav class="surface grid grid-cols-5 gap-1 p-1 text-[11px]">
+    <nav class="surface grid grid-cols-6 gap-1 p-1 text-[11px]">
       <button class="nav-icon-btn p-2" :class="view==='home'?'active':''" @click="view='home'"><i data-lucide="house" class="mx-auto h-5"></i><span>Inicio</span></button>
       <button class="nav-icon-btn p-2" :class="view==='search'?'active':''" @click="view='search'"><i data-lucide="search" class="mx-auto h-5"></i><span>Buscar</span></button>
       <button class="nav-icon-btn p-2" :class="view==='mix'?'active':''" @click="view='mix';loadPlaylists()"><i data-lucide="cassette-tape" class="mx-auto h-5"></i><span>Mixtapes</span></button>
       <button class="nav-icon-btn p-2" :class="view==='library'?'active':''" @click="view='library';loadLocal()"><i data-lucide="library" class="mx-auto h-5"></i><span>Biblioteca</span></button>
+      <button class="nav-icon-btn p-2" :class="view==='share'?'active':''" @click="view='share';loadShareInfo()"><i data-lucide="qr-code" class="mx-auto h-5"></i><span>Unirse</span></button>
       <button class="nav-icon-btn p-2" :class="expanded?'active':''" @click="expanded=true"><i data-lucide="maximize-2" class="mx-auto h-5"></i><span>Ahora</span></button>
     </nav>
 
@@ -373,6 +423,36 @@
       <div class="mt-2 space-y-2"><template x-for="name in localFiles" :key="name"><div class="surface flex items-center justify-between p-3"><span class="truncate" x-text="name"></span><button @click="playLocal(name)" class="icon-btn accent"><i data-lucide="play" class="h-4"></i></button></div></template></div>
       <h2 class="mt-5 font-bold">Favoritas</h2>
       <template x-for="item in favorites" :key="item.videoId"><div class="surface mt-2 p-3" x-text="item.title"></div></template>
+    </section>
+
+    <!-- SHARE / JOIN -->
+    <section x-show="view==='share'" x-transition.opacity class="mt-4">
+      <div class="surface p-5 text-center">
+        <h2 class="text-2xl font-bold">Unirse desde tu celular</h2>
+        <p class="mt-2 text-sm" style="color:var(--muted)">Cualquier persona en la misma red WiFi puede escuchar. Sin cuenta, sin pago, sin lucro.</p>
+        <div class="qr-container mt-4">
+          <div id="qrCanvas" style="background:#fff;border-radius:8px;padding:8px;display:inline-block"></div>
+          <div class="share-url" x-text="shareUrl||'Cargando...'"></div>
+          <div class="listeners-count"><i data-lucide="users" class="h-4 w-4"></i> <span x-text="(status.listeners||0)+' escuchando ahora'"></span></div>
+          <button class="share-copy" @click="copyShareUrl()"><i data-lucide="copy" class="inline h-4 w-4"></i> Copiar enlace</button>
+        </div>
+      </div>
+      <div class="surface mt-4 p-4">
+        <h3 class="font-bold text-sm">Como unirse</h3>
+        <ol class="mt-2 text-sm space-y-2" style="color:var(--muted)">
+          <li><strong>1.</strong> Conecta tu celular a la misma red WiFi</li>
+          <li><strong>2.</strong> Escanea el codigo QR o abre el enlace en tu navegador</li>
+          <li><strong>3.</strong> Dale play y disfruta la musica</li>
+        </ol>
+      </div>
+      <div class="surface mt-4 p-4">
+        <h3 class="font-bold text-sm">Instalar como app</h3>
+        <p class="mt-2 text-sm" style="color:var(--muted)">En tu celular, abre el menu del navegador y selecciona <strong>"Agregar a pantalla de inicio"</strong> para usar MixTape como una app nativa.</p>
+      </div>
+      <div class="surface mt-4 p-4 text-center" style="color:var(--muted)">
+        <p class="text-xs">Proyecto sin fines de lucro. Hecho con amor para compartir musica.</p>
+        <p class="text-xs mt-1">No se recopilan datos personales. No hay publicidad. No hay rastreo.</p>
+      </div>
     </section>
   </main>
 
@@ -646,6 +726,7 @@
       youtubePanel:false,youtubePlayer:null,youtubeReady:false,youtubeTimer:null,localResumeName:'',
       applePanel:false,appleUrl:'',appleUrlInput:'',
       activeSource:'local',
+      shareUrl:'',shareIp:'',
 
       async init(){
         this.custom={...this.custom,...JSON.parse(localStorage.getItem('retro-custom')||'{}')};
@@ -955,9 +1036,32 @@
         try{const r=await fetch('/api/lyrics/'+encodeURIComponent(vid));const d=await r.json().catch(()=>null);if(r.ok&&d)this.lyricsText=d.available===false?'Letra no disponible para esta pista':(d.lyrics||d.text||'Letra no disponible para esta pista');else this.lyricsText='Letra no disponible para esta pista'}
         catch(e){this.lyricsText='Letra no disponible para esta pista'}finally{this.lyricsLoading=false}
       },
-      saveGift(){localStorage.setItem('gift-dedication',this.dedication);localStorage.setItem('gift-seen','1');this.giftModal=false;this.toast('Dedicatoria guardada','heart')}
+      saveGift(){localStorage.setItem('gift-dedication',this.dedication);localStorage.setItem('gift-seen','1');this.giftModal=false;this.toast('Dedicatoria guardada','heart')},
+
+      async loadShareInfo(){
+        try{
+          const r=await fetch('/api/info');const d=await r.json();
+          this.shareUrl=d.url||location.origin;this.shareIp=d.ip||'';
+          this.drawQR(this.shareUrl);
+        }catch(e){this.shareUrl=location.origin;this.drawQR(this.shareUrl)}
+      },
+      copyShareUrl(){
+        navigator.clipboard.writeText(this.shareUrl).then(()=>this.toast('Enlace copiado','clipboard-check')).catch(()=>{});
+      },
+      drawQR(url){
+        const container=document.getElementById('qrCanvas');
+        if(!container)return;
+        container.innerHTML='';
+        if(typeof qrcode==='undefined')return;
+        const qr=qrcode(0,'M');
+        qr.addData(url);qr.make();
+        container.innerHTML=qr.createSvgTag({cellSize:5,margin:4,scalable:true});
+        const svg=container.querySelector('svg');
+        if(svg){svg.style.width='200px';svg.style.height='200px';svg.style.borderRadius='8px'}
+      }
     }
   }
+  if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}
   </script>
 </body>
 </html>

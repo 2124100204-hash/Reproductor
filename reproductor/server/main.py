@@ -8,14 +8,16 @@ import json
 import os
 import time
 import shutil
+import socket
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File
-from fastapi.responses import FileResponse, StreamingResponse, Response
+from fastapi.responses import FileResponse, StreamingResponse, Response, JSONResponse
 from fastapi.templating import Jinja2Templates
+from fastapi.staticfiles import StaticFiles
 
 try:
     from ytmusicapi import YTMusic
@@ -1315,6 +1317,104 @@ async def validate_apple_url(payload: dict):
     return {"ok": True, "embedUrl": embed_url, "originalUrl": url}
 
 
+@app.get("/favicon.ico")
+async def favicon():
+    path = BASE_DIR / "favicon.ico"
+    if path.is_file():
+        return FileResponse(path, media_type="image/x-icon")
+    raise HTTPException(404)
+
+
+@app.get("/icon-192.png")
+async def icon_192():
+    return FileResponse(BASE_DIR / "icon-192.png", media_type="image/png")
+
+
+@app.get("/icon-512.png")
+async def icon_512():
+    return FileResponse(BASE_DIR / "icon-512.png", media_type="image/png")
+
+
 @app.get("/health")
 async def health():
     return {"ok": True, "cookies": COOKIES_ACTIVE}
+
+
+def _get_local_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+@app.get("/api/info")
+async def server_info():
+    ip = _get_local_ip()
+    port = int(os.environ.get("PORT", 5050))
+    url = f"http://{ip}:{port}"
+    return {
+        "ip": ip,
+        "port": port,
+        "url": url,
+        "listeners": len(radio.listeners),
+        "status": radio.status,
+    }
+
+
+@app.get("/manifest.json")
+async def pwa_manifest():
+    return JSONResponse({
+        "name": "MIX_TAPE PLAYER",
+        "short_name": "MixTape",
+        "description": "Reproductor de musica retro — sin fines de lucro, para todos.",
+        "start_url": "/",
+        "display": "standalone",
+        "background_color": "#121212",
+        "theme_color": "#1db954",
+        "orientation": "portrait-primary",
+        "icons": [
+            {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
+        ],
+    })
+
+
+@app.get("/sw.js")
+async def service_worker():
+    sw_code = """
+self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => {
+  if (e.request.url.includes('/stream') || e.request.url.includes('/api/')) return;
+  e.respondWith(
+    caches.match(e.request).then(r => r || fetch(e.request).then(resp => {
+      if (resp.status === 200) {
+        const c = resp.clone();
+        caches.open('mixtape-v1').then(cache => cache.put(e.request, c));
+      }
+      return resp;
+    })).catch(() => caches.match('/'))
+  );
+});
+"""
+    return Response(content=sw_code.strip(), media_type="application/javascript")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.environ.get("PORT", 5050))
+    print(f"\n  MIX_TAPE PLAYER")
+    print(f"  Local:   http://127.0.0.1:{port}")
+    try:
+        ip = _get_local_ip()
+        print(f"  Red:     http://{ip}:{port}")
+        print(f"\n  Comparte este enlace para que otros se unan desde su celular.")
+    except Exception:
+        pass
+    print(f"  Sin fines de lucro. Hecho con amor.\n")
+    uvicorn.run(app, host="0.0.0.0", port=port)
