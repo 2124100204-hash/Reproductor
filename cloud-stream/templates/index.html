@@ -943,8 +943,9 @@
       },
       async refresh(){
         try{
-          const r=await fetch('/api/status');const prev=this.status.current?.videoId;
+          const r=await fetch('/api/status');
           const serverStatus=await r.json();
+          const prev=this.status.current?.videoId;
           if(this.activeSource!=='local'){
             const c=this.status.current;const ct=this.status.current_track;
             this.status={...serverStatus,current:c,current_track:ct};
@@ -999,7 +1000,7 @@
         this.youtubePlayer=new YT.Player('youtube-player',{
           height:'100%',width:'100%',videoId:'',playerVars:{playsinline:1,rel:0,modestbranding:1},
           events:{
-            onReady:()=>{this.youtubeReady=true},
+            onReady:()=>{this.youtubeReady=true;if(this._pendingVideoId)this._tryLoadVideo()},
             onStateChange:(e)=>{
               if(e.data===YT.PlayerState.PLAYING){
                 this.activeSource='youtube';this.webPlaying=true;this.isPlaying=true;document.body.classList.add('playing');this.refreshIcons();
@@ -1018,6 +1019,7 @@
           }
         });
       },
+      _pendingVideoId:null,
       playExternal(item){
         if(!item?.videoId){this.toast('ID de YouTube no disponible','circle-alert');return}
         if(this.activeSource==='local'&&!this.localResumeName){const lu=new URL(document.getElementById('webPlayer').src,location.href);if(lu.pathname.includes('/api/local/'))this.localResumeName=decodeURIComponent(lu.pathname.split('/api/local/')[1]||'')}
@@ -1025,14 +1027,22 @@
         this.status={...(this.status||{}),current:item,current_track:item};
         this.durationSec=Number(item.duration_sec||0);this.elapsedSec=0;
         if(!this.expanded)this.expanded=true;
-        this.$nextTick(()=>{
-          this.embedYouTubeInCover();
-          const start=()=>{if(this.youtubePlayer&&typeof this.youtubePlayer.loadVideoById==='function')this.youtubePlayer.loadVideoById(item.videoId)};
-          if(this.youtubeReady)setTimeout(start,300);else setTimeout(start,800);
-        });
+        this._pendingVideoId=item.videoId;
+        this.$nextTick(()=>this.embedYouTubeInCover());
+        this._tryLoadVideo();
         this.fetchRelated(item.videoId);
         this.lyricsVideoId=null;this.lyricsText='';this.loadLyrics();
         this.toast('YouTube: se reproduce en el navegador','play');
+      },
+      _tryLoadVideo(attempt=0){
+        if(!this._pendingVideoId)return;
+        if(this.youtubePlayer&&this.youtubeReady&&typeof this.youtubePlayer.loadVideoById==='function'){
+          this.youtubePlayer.loadVideoById(this._pendingVideoId);
+          this._pendingVideoId=null;
+          return;
+        }
+        if(attempt>20){this.toast('YouTube player no disponible','circle-alert');this._pendingVideoId=null;return}
+        setTimeout(()=>this._tryLoadVideo(attempt+1),500);
       },
       embedYouTubeInCover(){
         const wrap=document.getElementById('youtube-player-wrap');
