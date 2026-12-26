@@ -306,6 +306,15 @@
       .bottom-player{padding-bottom:env(safe-area-inset-bottom)}
     }
 
+    /* ═══ KARAOKE ═══ */
+    .karaoke-box{max-height:50vh;overflow-y:auto;scroll-behavior:smooth;padding:8px 0}
+    .karaoke-lines{text-align:center}
+    .karaoke-line{font-size:1.1rem;line-height:1.6;padding:4px 8px;color:var(--muted);transition:color .4s,transform .3s,font-size .3s;cursor:default}
+    .karaoke-line.karaoke-active{color:var(--accent);font-size:1.3rem;font-weight:700;transform:scale(1.05);text-shadow:0 0 12px color-mix(in srgb,var(--accent) 40%,transparent)}
+    [data-theme="winamp"] .karaoke-line{font-family:"VT323",monospace;color:#557755;font-size:1rem}
+    [data-theme="winamp"] .karaoke-line.karaoke-active{color:#65de59;font-size:1.2rem;text-shadow:0 0 10px #65de5966}
+    @media(max-width:640px){.karaoke-line{font-size:.95rem;padding:3px 6px}.karaoke-line.karaoke-active{font-size:1.1rem}.karaoke-box{max-height:40vh}}
+
     /* ═══ EASTER EGG ═══ */
     @keyframes heartbeat{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
     @keyframes float-heart{
@@ -702,10 +711,16 @@
             </template>
             <p x-show="!(status.queue||[]).length" class="text-sm" style="color:var(--muted)">No hay canciones en siguientes.</p>
           </div>
-          <!-- Lyrics -->
-          <div x-show="expandedTab==='lyrics'" class="mt-3 max-h-96 overflow-y-auto">
-            <p x-show="lyricsLoading" class="text-sm">Buscando letra...</p>
-            <p x-show="!lyricsLoading" class="whitespace-pre-line text-sm" x-text="lyricsText"></p>
+          <!-- Lyrics Karaoke -->
+          <div x-show="expandedTab==='lyrics'" class="mt-3 karaoke-box" x-ref="karaokeBox">
+            <p x-show="lyricsLoading" class="text-sm" style="color:var(--muted)">Buscando letra...</p>
+            <template x-if="!lyricsLoading && lyricsText">
+              <div class="karaoke-lines">
+                <template x-for="(line,i) in lyricsLines()" :key="i">
+                  <p class="karaoke-line" :class="karaokeActive(i)?'karaoke-active':''" x-text="line||'\u00A0'" :data-idx="i"></p>
+                </template>
+              </div>
+            </template>
           </div>
         </aside>
       </div>
@@ -818,6 +833,7 @@
             document.querySelectorAll('.wa-viz-bar').forEach(b=>{b.style.height=(4+Math.random()*30)+'px'});
           }
         },150);
+        setInterval(()=>{if(this.expandedTab==='lyrics'&&this.isPlaying)this.karaokeScroll()},1500);
         this.setupMediaSession();this.refreshIcons();
       },
 
@@ -1020,7 +1036,9 @@
       async fetchRelated(videoId){
         if(!videoId)return;
         try{
-          const r=await fetch('/api/related/'+encodeURIComponent(videoId));
+          const cur=this.status.current||{};
+          const q=encodeURIComponent((cur.artist?cur.artist+' ':'')+(cur.title||''));
+          const r=await fetch('/api/related/'+encodeURIComponent(videoId)+'?q='+q);
           const tracks=await r.json();
           if(Array.isArray(tracks)&&tracks.length){
             this._ytQueue=tracks;
@@ -1162,6 +1180,30 @@
         this.lyricsVideoId=vid;this.lyricsLoading=true;this.lyricsText='Buscando letra...';this.expandedTab='lyrics';
         try{const r=await fetch('/api/lyrics/'+encodeURIComponent(vid));const d=await r.json().catch(()=>null);if(r.ok&&d)this.lyricsText=d.available===false?'Letra no disponible para esta pista':(d.lyrics||d.text||'Letra no disponible para esta pista');else this.lyricsText='Letra no disponible para esta pista'}
         catch(e){this.lyricsText='Letra no disponible para esta pista'}finally{this.lyricsLoading=false}
+      },
+      lyricsLines(){
+        if(!this.lyricsText)return[];
+        return this.lyricsText.split('\n');
+      },
+      karaokeActive(i){
+        if(!this.isPlaying||!this.durationSec)return i===0;
+        const lines=this.lyricsLines();
+        if(!lines.length)return false;
+        const nonEmpty=lines.filter(l=>l.trim()).length||1;
+        const secPerLine=this.durationSec/nonEmpty;
+        let lineTime=0,realIdx=0;
+        for(let j=0;j<lines.length;j++){
+          if(lines[j].trim()){
+            if(j===i)return this.elapsedSec>=lineTime&&this.elapsedSec<lineTime+secPerLine;
+            lineTime+=secPerLine;realIdx++;
+          }else{if(j===i)return false}
+        }
+        return false;
+      },
+      karaokeScroll(){
+        const box=this.$refs.karaokeBox;if(!box)return;
+        const active=box.querySelector('.karaoke-active');
+        if(active)active.scrollIntoView({behavior:'smooth',block:'center'});
       },
       saveGift(){localStorage.setItem('gift-dedication',this.dedication);localStorage.setItem('gift-seen','1');this.giftModal=false;this.toast('Dedicatoria guardada','heart')},
       eggTap(){this._eggTaps=(this._eggTaps||0)+1;clearTimeout(this._eggTimer);this._eggTimer=setTimeout(()=>{this._eggTaps=0},800);if(this._eggTaps>=3){this._eggTaps=0;this.giftModal=true}},

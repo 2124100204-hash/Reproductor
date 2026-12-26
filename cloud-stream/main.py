@@ -725,12 +725,40 @@ async def lyrics(video_id: str):
 
 
 @app.get("/api/related/{video_id}")
-async def related_tracks(video_id: str):
+async def related_tracks(video_id: str, q: str = ""):
+    tracks = []
     try:
         tracks = await fill_radio(video_id)
-        return [t for t in tracks if t.get("videoId") != video_id]
-    except Exception:
-        return []
+        tracks = [t for t in tracks if t.get("videoId") != video_id]
+    except Exception as e:
+        print(f"[related] fill_radio failed for {video_id}: {e}")
+    if not tracks and q and YTMusic:
+        try:
+            def search_related():
+                ytmusic = YTMusic()
+                results = ytmusic.search(q, filter="songs", limit=8)
+                out = []
+                for item in results:
+                    vid = item.get("videoId")
+                    if vid and vid != video_id:
+                        artists = item.get("artists") or []
+                        artist = ", ".join(a.get("name", "") for a in artists if isinstance(a, dict))
+                        thumbs = item.get("thumbnails") or []
+                        thumb = thumbs[-1].get("url", "") if thumbs else ""
+                        out.append(normalize_track({
+                            "videoId": vid,
+                            "title": item.get("title", ""),
+                            "artists": artists,
+                            "album": item.get("album"),
+                            "duration": item.get("duration"),
+                            "duration_sec": parse_duration_label(item.get("duration")),
+                            "thumbnail": thumb,
+                        }))
+                return out
+            tracks = await asyncio.to_thread(search_related)
+        except Exception:
+            pass
+    return tracks
 
 
 @app.post("/api/radio/{video_id}")
