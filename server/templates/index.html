@@ -942,15 +942,11 @@
         this.toast(d.added?'Agregada a Canciones Favoritas':'Quitada de Favoritas','heart');this.refreshIcons();
       },
       async refresh(){
+        if(this.activeSource!=='local')return;
         try{
           const r=await fetch('/api/status');
           const serverStatus=await r.json();
           const prev=this.status.current?.videoId;
-          if(this.activeSource!=='local'){
-            const c=this.status.current;const ct=this.status.current_track;
-            this.status={...serverStatus,current:c,current_track:ct};
-            return;
-          }
           this.status=serverStatus;
           if((serverStatus.queue||[]).length)this.nextTracks=serverStatus.queue;
           if(this.directLocal)return;
