@@ -562,7 +562,7 @@
   </div>
 
   <!-- NOW PLAYING EXPANDED -->
-  <section x-show="expanded" class="now-expanded fixed inset-0 z-50 overflow-y-auto overflow-x-hidden p-4" x-transition.opacity>
+  <section x-show="expanded" class="now-expanded fixed inset-0 z-50 overflow-y-auto p-4" style="overflow-x:clip;max-width:100vw" x-transition.opacity>
     <div class="mx-auto max-w-5xl">
       <div class="flex items-center justify-between"><h2 class="font-bold">Now Playing</h2><button @click="expanded=false" class="icon-btn"><i data-lucide="minimize-2"></i></button></div>
       <div class="mt-4 grid gap-5 md:grid-cols-[1fr_330px]">
@@ -657,8 +657,8 @@
           <template x-if="theme!=='winamp'">
             <div>
               <h2 class="mt-5 truncate text-2xl font-bold" x-text="status.current?.title||'Sin reproduccion'"></h2>
-              <p style="color:var(--muted)" x-text="status.current?.artist||''"></p>
-              <p class="text-xs" style="color:var(--muted)" x-text="status.current?.album||'Sencillo'"></p>
+              <p class="truncate" style="color:var(--muted)" x-text="status.current?.artist||''"></p>
+              <p class="truncate text-xs" style="color:var(--muted)" x-text="status.current?.album||'Sencillo'"></p>
               <div class="flex items-center justify-center gap-2 mt-2">
                 <span class="source-badge" :class="'source-'+activeSource"><span class="source-dot"></span><span x-text="activeSource==='local'?'LOCAL / ESP32':activeSource==='youtube'?'YOUTUBE':'APPLE MUSIC'"></span><button x-show="activeSource!=='local'" @click="closeAllExternal()" title="Volver a local">&times;</button></span>
               </div>
@@ -825,7 +825,7 @@
           player.addEventListener('ended',()=>{this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();if(this._playlistQueue){this.playlistNext()}else if(this.activeSource==='local'){this.next()}});
         }
         this.restoreSession();
-        this.setTheme(this.theme);await this.refresh();await this.loadPlaylists();await this.loadLocal();
+        this.setTheme(this.theme);await this.refresh();await this.loadPlaylists();await this.restorePlaylistsIfEmpty();await this.loadLocal();
         this.setupYouTube();
         if(this._restored){
           const vid=this.status.current?.videoId;
@@ -1322,7 +1322,7 @@
       },
       _releaseWakeLock(){if(this._wakeLock){this._wakeLock.release().catch(()=>{});this._wakeLock=null}},
       sleepTimer(){clearTimeout(this.sleepHandle);if(+this.sleep)this.sleepHandle=setTimeout(()=>{fetch('/api/stop',{method:'POST'});this.toast('Temporizador completado','timer')},+this.sleep*60000)},
-      async loadPlaylists(){this.playlists=await(await fetch('/api/playlists')).json();const fav=this.playlists.find(p=>p.id==='favorites');this.favoriteIds=(fav?.tracks||[]).map(t=>String(t.videoId||t.id||'')).filter(Boolean)},
+      async loadPlaylists(){this.playlists=await(await fetch('/api/playlists')).json();const fav=this.playlists.find(p=>p.id==='favorites');this.favoriteIds=(fav?.tracks||[]).map(t=>String(t.videoId||t.id||'')).filter(Boolean);this.savePlaylistsLocal()},
       openPlaylistDetail(p){this.selectedPlaylist=JSON.parse(JSON.stringify(p));this.playlistFilter='';this.playlistSort='original';this.detailSearchOpen=false;this.detailResults=[];this.refreshIcons()},
       playlistTrackCount(p){return(p.tracks||[]).length},
       playlistDuration(p){const ts=v=>{if(v==null||v==='')return 0;if(typeof v==='number')return v;const pp=String(v).split(':').map(Number);if(pp.some(Number.isNaN))return 0;return pp.length===2?pp[0]*60+pp[1]:pp.length===3?pp[0]*3600+pp[1]*60+pp[2]:0};const t=(p.tracks||[]).reduce((s,tr)=>s+ts(tr.duration),0);const m=Math.floor(t/60),s=Math.floor(t%60);return m||s?m+':'+String(s).padStart(2,'0'):'Duracion \u2014'},
@@ -1400,12 +1400,16 @@
         const lines=this.lyricsLines();
         if(!lines.length)return false;
         const nonEmpty=lines.filter(l=>l.trim()).length||1;
-        const secPerLine=this.durationSec/nonEmpty;
-        let lineTime=0,realIdx=0;
+        const introOffset=Math.min(this.durationSec*0.08,15);
+        const outroOffset=Math.min(this.durationSec*0.05,10);
+        const lyricsWindow=this.durationSec-introOffset-outroOffset;
+        const secPerLine=Math.max(lyricsWindow/nonEmpty,0.5);
+        const adj=Math.max(this.elapsedSec-introOffset,0);
+        let lineTime=0;
         for(let j=0;j<lines.length;j++){
           if(lines[j].trim()){
-            if(j===i)return this.elapsedSec>=lineTime&&this.elapsedSec<lineTime+secPerLine;
-            lineTime+=secPerLine;realIdx++;
+            if(j===i)return adj>=lineTime&&adj<lineTime+secPerLine;
+            lineTime+=secPerLine;
           }else{if(j===i)return false}
         }
         return false;
@@ -1430,12 +1434,13 @@
             expanded:this.expanded,
             expandedTab:this.expandedTab
           };
-          sessionStorage.setItem('player-session',JSON.stringify(s));
+          localStorage.setItem('player-session',JSON.stringify(s));
         }catch(e){}
       },
       restoreSession(){
         try{
-          const raw=sessionStorage.getItem('player-session');
+          let raw=localStorage.getItem('player-session');
+          if(!raw)raw=sessionStorage.getItem('player-session');
           if(!raw)return;
           const s=JSON.parse(raw);
           if(s.current){
@@ -1448,6 +1453,30 @@
             if(s.expanded)this.expanded=true;
             if(s.expandedTab)this.expandedTab=s.expandedTab;
             this._restored=true;
+          }
+        }catch(e){}
+      },
+      savePlaylistsLocal(){
+        try{localStorage.setItem('playlists-backup',JSON.stringify(this.playlists))}catch(e){}
+      },
+      async restorePlaylistsIfEmpty(){
+        try{
+          const backup=JSON.parse(localStorage.getItem('playlists-backup')||'[]');
+          if(!backup.length)return;
+          const server=this.playlists||[];
+          const serverFav=(server.find(p=>p.id==='favorites')?.tracks||[]);
+          const backupFav=(backup.find(p=>p.id==='favorites')?.tracks||[]);
+          if(server.length<=1&&serverFav.length===0&&backupFav.length>0){
+            for(const p of backup){
+              if(p.id==='favorites'){
+                await fetch('/api/playlists/favorites',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+              }else{
+                const exists=server.find(sp=>sp.id===p.id);
+                if(!exists)await fetch('/api/playlists',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+              }
+            }
+            await this.loadPlaylists();
+            this.toast('Playlists restauradas','folder-check');
           }
         }catch(e){}
       },
