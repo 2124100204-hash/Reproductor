@@ -22,29 +22,34 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=VT323&display=swap" rel="stylesheet">
   <style>
     :root{
-      --bg:#121212;--surface:#181818;--surface-2:#282828;--text:#f7f7f7;--muted:#aaa;
-      --accent:#1db954;--accent-rgb:29,185,84;--border:#ffffff22;--radius:14px;
-      --lcd-bg:#07180d;--lcd-text:#9cffba;--btn-text:#f8fafc;--surface-text:#f8fafc;
+      --bg:#0d0d0f;--surface:#161618;--surface-2:#222226;--text:#e8e8ec;--muted:#8888a0;
+      --accent:#a78bfa;--accent-rgb:167,139,250;--border:#a78bfa22;--radius:14px;
+      --lcd-bg:#08080c;--lcd-text:#c4b5fd;--btn-text:#f8fafc;--surface-text:#f8fafc;
     }
     [data-theme="y2k"]{
-      --bg:#07182d;--surface:#18304f;--surface-2:#263f63;--text:#effaff;--muted:#b8cbe0;
-      --accent:#69e4ff;--accent-rgb:105,228,255;--border:#b9d8e844;
-      --lcd-bg:#06182c;--lcd-text:#69e4ff;--btn-text:#f8fafc;--surface-text:#f8fafc;
+      --bg:#0a1018;--surface:#141c28;--surface-2:#1e2a3a;--text:#e0f0ff;--muted:#6888aa;
+      --accent:#06b6d4;--accent-rgb:6,182,212;--border:#06b6d433;
+      --lcd-bg:#080e18;--lcd-text:#22d3ee;--btn-text:#f8fafc;--surface-text:#f8fafc;
     }
     [data-theme="cassette"]{
-      --bg:#1c1917;--surface:#2b2622;--surface-2:#f5f0e6;--text:#f5f0e6;--muted:#c9c0b5;
-      --accent:#ea580c;--accent-rgb:234,88,12;--border:#d9770644;--radius:8px;
-      --lcd-bg:#17120f;--lcd-text:#f6b73c;--btn-text:#1c1917;--surface-text:#1c1917;
+      --bg:#12100e;--surface:#1e1a16;--surface-2:#2a2520;--text:#d4cfc8;--muted:#8a8078;
+      --accent:#c2410c;--accent-rgb:194,65,12;--border:#c2410c33;--radius:6px;
+      --lcd-bg:#0e0c0a;--lcd-text:#fb923c;--btn-text:#f8fafc;--surface-text:#f8fafc;
     }
     [data-theme="vinyl"]{
-      --bg:#1a120b;--surface:#2b1d14;--surface-2:#efe2c2;--text:#f8efda;--muted:#c8b78d;
-      --accent:#d4af37;--accent-rgb:212,175,55;--border:#d4af3744;--radius:10px;
-      --lcd-bg:#21160d;--lcd-text:#f4d875;--btn-text:#291d12;--surface-text:#291d12;
+      --bg:#100a0a;--surface:#1c1214;--surface-2:#2a1a1e;--text:#f0e0e4;--muted:#a08088;
+      --accent:#be123c;--accent-rgb:190,18,60;--border:#be123c44;--radius:10px;
+      --lcd-bg:#120a0c;--lcd-text:#fb7185;--btn-text:#f8fafc;--surface-text:#f8fafc;
     }
     [data-theme="winamp"]{
-      --bg:#202020;--surface:#2b2b2b;--surface-2:#454545;--text:#d6d6d6;--muted:#969696;
-      --accent:#50a848;--accent-rgb:80,168,72;--border:#777;--radius:2px;
+      --bg:#1a1a1a;--surface:#222222;--surface-2:#3a3a3a;--text:#d6d6d6;--muted:#888;
+      --accent:#50a848;--accent-rgb:80,168,72;--border:#50a84844;--radius:2px;
       --lcd-bg:#020a02;--lcd-text:#65de59;--btn-text:#d8d8d8;--surface-text:#d8d8d8;
+    }
+    [data-theme="noise"]{
+      --bg:#0a0a0a;--surface:#111111;--surface-2:#1a1a1a;--text:#e8ffe8;--muted:#7a7a7a;
+      --accent:#39ff14;--accent-rgb:57,255,20;--border:#39ff1433;--radius:4px;
+      --lcd-bg:#050505;--lcd-text:#39ff14;--btn-text:#e8ffe8;--surface-text:#e8ffe8;
     }
     [data-theme="custom"]{
       --bg:var(--custom-bg,#121212);--surface:color-mix(in srgb,var(--custom-bg,#121212) 82%,#fff);
@@ -65,9 +70,9 @@
     button{transition:transform .18s,filter .18s,border-color .18s;touch-action:manipulation}
     button, .icon-btn{color:var(--btn-text)}
     [data-theme="cassette"] button:not(.accent):not(.nav-icon-btn.active),
-    [data-theme="vinyl"] button:not(.accent):not(.nav-icon-btn.active){color:var(--surface-text)}
+    [data-theme="vinyl"] button:not(.accent):not(.nav-icon-btn.active){color:var(--text)}
     [data-theme="cassette"] .icon-btn.accent,
-    [data-theme="vinyl"] .icon-btn.accent{color:var(--btn-text)}
+    [data-theme="vinyl"] .icon-btn.accent{color:#fff}
     [data-lucide]{width:20px;height:20px;stroke-width:2.2;flex:none}
     svg.lucide{stroke-width:2.2}
     button .play-main,[data-lucide="play"][data-main="true"],
@@ -82,25 +87,53 @@
     button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     .surface{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);transition:background .3s,border-color .3s}
     .surface-2{background:var(--surface-2)}
+    [data-theme="noise"] body{
+      background:#0a0a0a;
+      background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
+    }
+    [data-theme="noise"] .surface{border:1px solid #39ff1422;background:#111;box-shadow:0 0 12px #39ff1408,inset 0 1px 0 #ffffff08}
+    [data-theme="noise"] .surface:hover{border-color:#39ff1444}
+    [data-theme="noise"] .lcd{--lcd-text:#39ff14;box-shadow:inset 0 0 25px #000,0 0 20px #39ff1418}
+    [data-theme="noise"] .now-expanded{background:#0a0a0a}
+    [data-theme="noise"] body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;background:repeating-linear-gradient(0deg,rgba(57,255,20,.015) 0 1px,transparent 1px 3px);mix-blend-mode:screen}
+    [data-theme="noise"] .icon-btn{border-color:#39ff1428;background:#111}
+    [data-theme="noise"] .icon-btn.accent{background:#39ff14;color:#0a0a0a;border-color:#39ff14;box-shadow:0 0 14px #39ff1444}
+    [data-theme="noise"] .nav-icon-btn.active{background:#39ff14;color:#0a0a0a;box-shadow:0 0 10px #39ff1444}
+    [data-theme="noise"] .now-tab.tab-active{background:#39ff14;color:#0a0a0a;border-color:#39ff14;box-shadow:0 0 10px #39ff1444}
+    [data-theme="noise"] .spectrum i{background:#39ff14;box-shadow:0 0 4px #39ff1488}
+    [data-theme="noise"] .source-badge.source-local{color:#39ff14;border-color:#39ff1444}
+    [data-theme="noise"] .source-badge.source-youtube{color:#ff0040;border-color:#ff004044}
+    [data-theme="noise"] .favorite-on{background:#1a0010!important;color:#ff0040!important;border:1px solid #ff004066!important;box-shadow:0 0 12px #ff004022}
+    [data-theme="noise"] .toast{border-color:#39ff1433;box-shadow:0 0 20px #39ff1411,0 14px 40px #0008}
+    [data-theme="noise"] input[type="range"]{accent-color:#39ff14}
+    [data-theme="noise"] .pl-pill{border-color:#39ff1433;background:#111}
+    [data-theme="noise"] .pl-pill.active{background:#39ff14;color:#0a0a0a}
+    [data-theme="noise"] .pl-play-btn{background:#39ff14;color:#0a0a0a;box-shadow:0 0 20px #39ff1444}
+    [data-theme="noise"] .pl-mosaic{box-shadow:0 0 30px #39ff1418,0 8px 24px #000a}
+    [data-theme="noise"] .pl-track-menu,[data-theme="noise"] .pl-sort-menu{background:#111;border-color:#39ff1433}
+    @keyframes noise-glitch{0%,95%{opacity:0}96%{opacity:.6;transform:translateX(-2px)}97%{opacity:0}98%{opacity:.4;transform:translateX(1px)}100%{opacity:0}}
+    [data-theme="noise"] .marquee-scroll::after{content:attr(data-text);position:absolute;top:0;left:0;color:#ff0040;clip-path:inset(0 0 50% 0);animation:noise-glitch 4s infinite;pointer-events:none}
     [data-theme="y2k"] body::before{
       content:"";position:fixed;inset:0;pointer-events:none;z-index:100;
-      background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px);opacity:.65;
+      background:repeating-linear-gradient(0deg,rgba(6,182,212,.02) 0 1px,transparent 1px 3px);opacity:.8;
     }
+    [data-theme="default"] body{background:linear-gradient(165deg,#0d0d0f 60%,#1a1028)}
+    [data-theme="default"] .surface{border-color:#a78bfa22;box-shadow:0 0 16px #a78bfa06}
     [data-theme="cassette"] body{
-      background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(135deg,var(--bg),#29211d);
+      background-image:radial-gradient(rgba(255,255,255,.02) 1px,transparent 1px),linear-gradient(135deg,#12100e,#1a1612);
       background-size:3px 3px,auto;
     }
-    [data-theme="cassette"] .surface{border:1px solid #d9770677;box-shadow:inset 0 1px #fff3,inset 0 -2px #0005,0 8px 24px #0005}
-    [data-theme="vinyl"] body{background:radial-gradient(circle at 80% 10%,rgba(212,175,55,.10),transparent 28%),linear-gradient(145deg,#1a120b,#24170e)}
-    [data-theme="vinyl"] .surface{border-color:#d4af3755;box-shadow:inset 0 0 18px #d4af3708}
+    [data-theme="cassette"] .surface{border:1px solid #c2410c33;box-shadow:inset 0 1px #ffffff08,0 4px 16px #0006}
+    [data-theme="vinyl"] body{background:radial-gradient(circle at 80% 10%,rgba(190,18,60,.08),transparent 28%),linear-gradient(145deg,#100a0a,#180e10)}
+    [data-theme="vinyl"] .surface{border-color:#be123c33;box-shadow:inset 0 0 18px #be123c06}
 
     .top-shell{border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(14px)}
     .bottom-player{position:fixed;left:0;right:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--surface) 96%,transparent);border-top:1px solid var(--border);backdrop-filter:blur(18px)}
     .lcd{background:#09090b!important;color:var(--lcd-text);font-family:"JetBrains Mono",monospace;text-shadow:0 0 8px color-mix(in srgb,var(--lcd-text) 60%,transparent);box-shadow:inset 0 0 18px #000}
-    [data-theme="default"] .lcd{--lcd-text:#ffffff}
-    [data-theme="y2k"] .lcd{--lcd-text:#38bdf8;box-shadow:inset 0 0 18px #000,0 0 12px rgba(var(--accent-rgb),.28)}
+    [data-theme="default"] .lcd{--lcd-text:#c4b5fd;box-shadow:inset 0 0 18px #000,0 0 8px #a78bfa15}
+    [data-theme="y2k"] .lcd{--lcd-text:#22d3ee;box-shadow:inset 0 0 18px #000,0 0 12px #06b6d428}
     [data-theme="cassette"] .lcd{--lcd-text:#fb923c}
-    [data-theme="vinyl"] .lcd{--lcd-text:#fbbf24}
+    [data-theme="vinyl"] .lcd{--lcd-text:#fb7185;box-shadow:inset 0 0 18px #000,0 0 8px #be123c18}
     .eq{height:28px;display:flex;align-items:flex-end;gap:3px}.eq i{width:3px;height:5px;background:currentColor}
     body.playing .eq i{animation:eq .55s ease-in-out infinite alternate}
     body.playing .eq i:nth-child(2n){animation-duration:.35s}body.playing .eq i:nth-child(3n){animation-duration:.75s}
@@ -118,22 +151,24 @@
     @keyframes toast-in{from{opacity:0;transform:translateY(12px)}}
 
     .now-expanded{background:var(--bg)}
-    [data-theme="cassette"] .now-expanded{background:linear-gradient(145deg,#1c1917,#342a25)}
-    [data-theme="vinyl"] .now-expanded{background:radial-gradient(circle at 65% 20%,rgba(212,175,55,.12),transparent 30%),linear-gradient(145deg,#1a120b,#29190f)}
+    [data-theme="default"] .now-expanded{background:linear-gradient(165deg,#0d0d0f 50%,#1a1028)}
+    [data-theme="y2k"] .now-expanded{background:linear-gradient(165deg,#0a1018 50%,#0c1820)}
+    [data-theme="cassette"] .now-expanded{background:linear-gradient(145deg,#12100e,#1e1812)}
+    [data-theme="vinyl"] .now-expanded{background:radial-gradient(circle at 65% 20%,rgba(190,18,60,.08),transparent 30%),linear-gradient(145deg,#100a0a,#1c1014)}
 
-    .cassette{width:min(430px,88vw);aspect-ratio:1.65;border:9px solid #2a211d;border-radius:18px;background:linear-gradient(145deg,#d97706,#b45309);padding:18px;box-shadow:0 24px 60px #0008}
-    .cassette-label{background:#f5f0e6;color:#30291f;font-family:"VT323",monospace;font-size:24px;text-align:center;padding:7px;border:1px solid #b9ad9c}
+    .cassette{width:min(430px,88vw);aspect-ratio:1.65;border:9px solid #1a1614;border-radius:18px;background:linear-gradient(145deg,#8b4513,#5c2d0e);padding:18px;box-shadow:0 24px 60px #0008}
+    .cassette-label{background:#2a2420;color:#d4cfc8;font-family:"VT323",monospace;font-size:24px;text-align:center;padding:7px;border:1px solid #3a3530}
     .reels{display:flex;justify-content:space-around;align-items:center;margin-top:18px}
-    .reel{width:92px;height:92px;border:11px dotted #30271e;border-radius:50%;background:radial-gradient(circle,#f5f0e6 0 10px,#30271e 11px 18px,#d2b36d 19px 100%)}
+    .reel{width:92px;height:92px;border:11px dotted #1a1614;border-radius:50%;background:radial-gradient(circle,#3a3530 0 10px,#1a1614 11px 18px,#8b6914 19px 100%)}
     [data-theme="cassette"] body.playing .reel{animation:spin 2.1s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
 
     .vinyl-wrap{position:relative;width:min(420px,78vw);aspect-ratio:1}
     .vinyl{width:100%;height:100%;border-radius:50%;position:relative;background:repeating-radial-gradient(circle,#111 0 3px,#1b1b1b 4px 6px,#0c0c0c 7px 8px);box-shadow:0 25px 55px #000c,inset 18px 10px 35px #fff1,inset -20px -12px 35px #000}
     .vinyl::before{content:"";position:absolute;inset:-8%;border-radius:50%;background:linear-gradient(125deg,transparent 35%,rgba(255,255,255,.22) 43%,transparent 48%);pointer-events:none}
-    .vinyl-label{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28%;aspect-ratio:1;border-radius:50%;background:#d4af37;border:5px solid #efe2c2;display:grid;place-items:center;text-align:center;color:#1a120b;font-family:"JetBrains Mono",monospace;font-size:10px;overflow:hidden;padding:8px}
+    .vinyl-label{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28%;aspect-ratio:1;border-radius:50%;background:#be123c;border:5px solid #f0e0e4;display:grid;place-items:center;text-align:center;color:#fff;font-family:"JetBrains Mono",monospace;font-size:10px;overflow:hidden;padding:8px}
     [data-theme="vinyl"] body.playing .vinyl{animation:spin 1.818s linear infinite}
-    .tonearm{position:absolute;right:-2%;top:-4%;width:12px;height:62%;background:linear-gradient(90deg,#6d6254,#d4af37,#4b4035);transform-origin:top center;transform:rotate(24deg);border-radius:8px;box-shadow:0 4px 12px #0008;transition:transform .7s}
+    .tonearm{position:absolute;right:-2%;top:-4%;width:12px;height:62%;background:linear-gradient(90deg,#4a3540,#be123c,#3a2530);transform-origin:top center;transform:rotate(24deg);border-radius:8px;box-shadow:0 4px 12px #0008;transition:transform .7s}
     [data-theme="vinyl"] body:not(.playing) .tonearm{transform:rotate(48deg)}
     [data-theme="vinyl"] body.playing .tonearm{transform:rotate(31deg)}
 
@@ -149,6 +184,7 @@
     .now-tab.tab-active{background:var(--accent);color:#1c1917;border-color:var(--accent)}
     [data-theme="default"] .now-tab.tab-active,
     [data-theme="y2k"] .now-tab.tab-active,
+    [data-theme="noise"] .now-tab.tab-active,
     [data-theme="custom"] .now-tab.tab-active{color:#fff}
 
     /* ═══ SOURCE BADGE ═══ */
@@ -395,7 +431,7 @@
         <span class="surface flex items-center gap-2 px-3 py-2 text-xs"><i class="h-2 w-2 rounded-full" :class="status.esp32==='ONLINE'?'bg-green-400':'bg-gray-500'"></i><span x-text="status.esp32||'OFFLINE'"></span></span>
         <select x-model="sleep" @change="sleepTimer()" class="surface px-2 py-2 text-xs"><option value="0">Sleep off</option><option value="15">15m</option><option value="30">30m</option><option value="60">60m</option></select>
         <select x-model="theme" @change="setTheme(theme)" class="surface px-2 py-2 text-xs">
-          <option value="default">Default</option><option value="y2k">Y2K</option><option value="cassette">Cassette</option><option value="vinyl">Vinilo</option><option value="winamp">Winamp Classic</option><option value="custom">Personalizado</option>
+          <option value="default">Midnight</option><option value="y2k">Cyber</option><option value="cassette">Grunge</option><option value="vinyl">Velvet</option><option value="winamp">Retro</option><option value="noise">Noise</option><option value="custom">Personalizado</option>
         </select>
       </div>
     </div>
@@ -770,7 +806,7 @@
           </template>
           <!-- DEFAULT / Y2K / CUSTOM -->
           <template x-if="theme!=='winamp' && theme!=='cassette' && theme!=='vinyl'">
-            <div class="art-fallback relative mx-auto overflow-hidden rounded-2xl" :class="activeSource==='youtube'&&youtubePanel?'aspect-video':'aspect-square'" style="width:min(80vw,340px);box-shadow:0 8px 40px rgba(0,0,0,.5)">
+            <div class="art-fallback relative mx-auto overflow-hidden" :class="[activeSource==='youtube'&&youtubePanel?'aspect-video':'aspect-square', theme==='noise'?'rounded-lg':'rounded-2xl']" :style="'width:min(80vw,340px);box-shadow:'+(theme==='noise'?'0 0 40px #39ff1422,0 8px 40px #000a':'0 8px 40px rgba(0,0,0,.5)')">
               <div x-show="activeSource==='youtube'&&youtubePanel" x-ref="ytEmbed" class="absolute inset-0 w-full h-full z-10 bg-black flex items-center justify-center"></div>
               <img x-show="!(activeSource==='youtube'&&youtubePanel)&&status.current?.thumbnail" :src="status.current?.thumbnail" referrerpolicy="no-referrer" @error="coverFallback($el,status.current?.videoId)" class="cover-image absolute inset-0 h-full w-full" alt="">
               <i x-show="!(activeSource==='youtube'&&youtubePanel)" data-lucide="disc-3" class="absolute inset-0 m-auto h-20 w-20"></i>
@@ -803,7 +839,7 @@
               <div class="mt-2 flex items-center justify-center gap-5">
                 <button @click="shuffle=!shuffle" class="p-2" :style="shuffle?'color:var(--accent)':'color:var(--muted)'" title="Aleatorio"><i data-lucide="shuffle" class="h-5 w-5"></i></button>
                 <button @click="previous()" class="p-2" style="color:var(--text)"><i data-lucide="rewind" class="h-7 w-7" style="fill:currentColor"></i></button>
-                <button @click="toggleWeb()" class="flex items-center justify-center h-14 w-14 rounded-full" style="background:var(--text)"><i :data-lucide="webPlaying?'pause':'play'" class="h-7 w-7" style="color:var(--bg);fill:var(--bg)"></i></button>
+                <button @click="toggleWeb()" class="flex items-center justify-center h-14 w-14 rounded-full" :style="'background:'+(theme==='noise'?'#39ff14':theme==='vinyl'?'#be123c':'var(--text)')+';'+(theme==='noise'?'box-shadow:0 0 20px #39ff1466':'')"><i :data-lucide="webPlaying?'pause':'play'" class="h-7 w-7" :style="'color:'+(theme==='noise'||theme==='vinyl'?'#fff':'var(--bg)')+';fill:'+(theme==='noise'||theme==='vinyl'?'#fff':'var(--bg)')"></i></button>
                 <button @click="next()" :disabled="nextLoading" class="p-2" style="color:var(--text)"><i data-lucide="fast-forward" class="h-7 w-7" style="fill:currentColor"></i></button>
                 <button @click="repeat=!repeat" class="p-2" :style="repeat?'color:var(--accent)':'color:var(--muted)'" title="Repetir"><i data-lucide="repeat" class="h-5 w-5"></i></button>
               </div>
