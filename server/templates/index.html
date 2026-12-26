@@ -1097,12 +1097,17 @@
       async ytQueueNext(){
         if(!this._ytQueue||!this._ytQueue.length)return false;
         this._ytQueueIdx=(this._ytQueueIdx||0)+1;
-        if(this._ytQueueIdx>=this._ytQueue.length){this._ytQueue=null;this._ytQueueIdx=0;this.nextTracks=[];this.closeAllExternal();return false}
+        if(this._ytQueueIdx>=this._ytQueue.length){
+          const lastVid=this._ytQueue[this._ytQueue.length-1]?.videoId;
+          if(lastVid){await this.fetchRelated(lastVid);if(this._ytQueue&&this._ytQueue.length){this._ytQueueIdx=0;return this.ytQueueNext()}}
+          this._ytQueue=null;this._ytQueueIdx=0;this.nextTracks=[];this.closeAllExternal();return false;
+        }
         const next=this._ytQueue[this._ytQueueIdx];
         this.status={...(this.status||{}),current:next,current_track:next};
         this.nextTracks=this._ytQueue.slice(this._ytQueueIdx+1);
         this.durationSec=Number(next.duration_sec||0);this.elapsedSec=0;
-        if(this.youtubePlayer&&typeof this.youtubePlayer.loadVideoById==='function')this.youtubePlayer.loadVideoById(next.videoId);
+        this._pendingVideoId=next.videoId;this._tryLoadVideo();
+        this.lyricsVideoId=null;this.lyricsText='';this.loadLyrics();
         this.toast('Siguiente: '+next.title,'skip-forward');
         return true;
       },
@@ -1131,8 +1136,22 @@
       async next(){
         if(this.nextLoading)return;this.nextLoading=true;
         try{
-          if(this.activeSource==='youtube'&&this._ytQueue&&this._ytQueue.length){await this.ytQueueNext();return}
-          if(this.activeSource!=='local'){this.closeAllExternal();return}
+          if(this.activeSource==='youtube'){
+            if(this._ytQueue&&this._ytQueue.length){await this.ytQueueNext();return}
+            if(this.nextTracks.length){
+              const track=this.nextTracks.shift();
+              this._ytQueue=[track,...this.nextTracks];this._ytQueueIdx=0;
+              this.status={...(this.status||{}),current:track,current_track:track};
+              this.durationSec=Number(track.duration_sec||0);this.elapsedSec=0;
+              this._pendingVideoId=track.videoId;this._tryLoadVideo();
+              this.lyricsVideoId=null;this.lyricsText='';this.loadLyrics();
+              this.toast('Siguiente: '+track.title,'skip-forward');return;
+            }
+            const vid=this.status.current?.videoId;
+            if(vid){await this.fetchRelated(vid);if(this._ytQueue&&this._ytQueue.length){await this.ytQueueNext();return}}
+            this.toast('No hay mas canciones','circle-alert');return;
+          }
+          if(this.activeSource!=='local'){return}
           await fetch('/api/next',{method:'POST'});await this.reloadStream();await this.refresh()
         }finally{setTimeout(()=>{this.nextLoading=false},450)}
       },
@@ -1144,9 +1163,32 @@
         await fetch('/api/seek',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:Math.max(0,Math.floor(Number(s)||0))})});await this.reloadStream();await this.refresh();
       },
       async seekTo(s){await this.seek(s)},
-      async previous(){if(this.activeSource!=='local'){this.closeAllExternal();return}await fetch('/api/prev',{method:'POST'});this.elapsedSec=0;await this.reloadStream();await this.refresh()},
+      async previous(){
+        if(this.activeSource==='youtube'&&this._ytQueue){
+          if((this._ytQueueIdx||0)>0){
+            this._ytQueueIdx--;
+            const track=this._ytQueue[this._ytQueueIdx];
+            if(track){
+              this.status={...(this.status||{}),current:track,current_track:track};
+              this.nextTracks=this._ytQueue.slice(this._ytQueueIdx+1);
+              this.durationSec=Number(track.duration_sec||0);this.elapsedSec=0;
+              this._pendingVideoId=track.videoId;this._tryLoadVideo();
+              this.lyricsVideoId=null;this.lyricsText='';this.loadLyrics();
+              this.toast('Anterior: '+track.title,'skip-back');return;
+            }
+          }
+          if(this.youtubePlayer&&this.elapsedSec>3){this.youtubePlayer.seekTo(0,true);this.elapsedSec=0;return}
+          return;
+        }
+        if(this.activeSource!=='local'){return}
+        await fetch('/api/prev',{method:'POST'});this.elapsedSec=0;await this.reloadStream();await this.refresh()
+      },
       async stopPlayback(){
-        if(this.activeSource!=='local'){this.closeAllExternal();return}
+        if(this.activeSource==='youtube'){
+          if(this.youtubePlayer&&typeof this.youtubePlayer.stopVideo==='function')this.youtubePlayer.stopVideo();
+          clearInterval(this.youtubeTimer);this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();return;
+        }
+        if(this.activeSource==='apple'){return}
         this._serverTime=0;this._serverElapsed=0;this.elapsedSec=0;this._playlistQueue=null;
         await fetch('/api/stop',{method:'POST'});this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');
         const p=document.getElementById('webPlayer');if(p)p.pause();this.refreshIcons();
@@ -1157,14 +1199,15 @@
         await fetch('/api/queue/'+i,{method:'DELETE'});this.refresh();
       },
       async jumpQueue(i){
-        if(this.activeSource==='youtube'&&this._ytQueue){
-          this._ytQueueIdx=i;
-          const track=this._ytQueue[i];if(!track)return;
+        if(this.activeSource==='youtube'){
+          const track=(this._ytQueue||this.nextTracks)[i];if(!track)return;
+          if(this._ytQueue){this._ytQueueIdx=i;this.nextTracks=this._ytQueue.slice(i+1)}
+          else{this.nextTracks.splice(0,i+1)}
           this.status={...(this.status||{}),current:track,current_track:track};
-          this.nextTracks=this._ytQueue.slice(i+1);
           this.durationSec=Number(track.duration_sec||0);this.elapsedSec=0;
-          if(this.youtubePlayer&&typeof this.youtubePlayer.loadVideoById==='function')this.youtubePlayer.loadVideoById(track.videoId);
-          return;
+          this._pendingVideoId=track.videoId;this._tryLoadVideo();
+          this.lyricsVideoId=null;this.lyricsText='';this.loadLyrics();
+          this.toast('Reproduciendo: '+track.title,'play');return;
         }
         await fetch('/api/queue/jump/'+i,{method:'POST'});await this.reloadStream();await this.refresh()
       },
