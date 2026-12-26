@@ -165,6 +165,7 @@
     [data-theme="winamp"] .top-shell{background:#242424;border-bottom:3px solid #111;box-shadow:0 2px #666}
     [data-theme="winamp"] .surface{background:#313131;border:2px solid;border-color:#777 #111 #111 #777;box-shadow:inset 1px 1px #aaa;border-radius:0}
     [data-theme="winamp"] .bottom-player{left:50%;right:auto;bottom:10px;width:min(760px,calc(100% - 16px));transform:translateX(-50%);background:#292929;border:3px solid;border-color:#888 #111 #111 #888;box-shadow:0 10px 30px #000a,inset 1px 1px #bbb;border-radius:0}
+    @media(max-width:640px){[data-theme="winamp"] .bottom-player{left:0;right:0;bottom:0;width:100%;transform:none;border-width:2px 0 0 0;box-shadow:0 -4px 12px #000a}}
     [data-theme="winamp"] .bottom-player .lcd{background:#020b02!important;border:2px solid;border-color:#111 #777 #777 #111;border-radius:0;color:#65de59;font-family:"VT323","Courier New",monospace!important}
     [data-theme="winamp"] .icon-btn{border:2px solid;border-color:#888 #151515 #151515 #888;border-radius:0;background:#383838;color:#ddd;box-shadow:inset 1px 1px #aaa}
     [data-theme="winamp"] .icon-btn:active{transform:none;box-shadow:inset 2px 2px 3px #000;border-color:#151515 #888 #888 #151515}
@@ -244,18 +245,40 @@
       nav span{font-size:9px}
       nav [data-lucide]{width:18px;height:18px}
       .icon-btn{width:40px;height:40px;min-width:40px;min-height:40px}
-      .now-expanded{padding:8px!important}
+      .now-expanded{padding:6px!important}
       .now-expanded .grid{grid-template-columns:1fr!important}
-      .now-expanded aside{margin-top:8px}
+      .now-expanded aside{margin-top:6px}
       .now-expanded .art-fallback.relative.mx-auto{max-width:55vw!important}
       .now-expanded h2.text-2xl{font-size:1.1rem!important}
-      .now-expanded .mt-5{margin-top:8px!important}
-      .now-expanded .mt-4{margin-top:6px!important}
-      .now-expanded .mt-3{margin-top:6px!important}
-      .now-expanded .gap-3{gap:6px!important}
-      .wa-shell{width:100%}
-      .wa-ctrl{width:44px;height:36px}
-      .wa-ctrl.wa-play-btn{width:52px}
+      .now-expanded .mt-5{margin-top:6px!important}
+      .now-expanded .mt-4{margin-top:4px!important}
+      .now-expanded .mt-3{margin-top:4px!important}
+      .now-expanded .gap-3{gap:4px!important}
+      .now-expanded .gap-5{gap:6px!important}
+      /* Winamp compact mobile */
+      .wa-shell{width:100%;box-shadow:none;border-width:2px}
+      .wa-body{padding:4px}
+      .wa-lcd{min-height:60px;padding:5px 8px}
+      .wa-time{font-size:28px;min-width:75px}
+      .wa-viz{height:28px}
+      .wa-seek{margin-top:4px}
+      .wa-controls{margin-top:4px;gap:2px}
+      .wa-ctrl{width:36px;height:28px}
+      .wa-ctrl.wa-play-btn{width:44px}
+      .wa-ctrl svg{width:12px;height:12px}
+      .wa-bottom{margin-top:4px;padding-top:4px;gap:4px}
+      .wa-vol{display:none}
+      .wa-track-info{margin-top:4px;padding:4px 6px}
+      .wa-track-title{font-size:16px}
+      .wa-track-artist{font-size:11px}
+      .wa-track-album{font-size:9px}
+      .wa-titlebar{height:22px}
+      .wa-titlebar-text{font-size:10px}
+      .wa-pl-titlebar{padding:2px 6px;font-size:9px}
+      .wa-pl-item{padding:2px 6px;font-size:12px}
+      .wa-playlist{max-height:35vh}
+      .wa-actions .icon-btn{width:32px;height:32px;min-width:32px;min-height:32px}
+      .wa-actions{margin-top:2px;gap:4px}
       .apple-panel{right:0;left:0;width:100%!important;max-width:100%!important;top:auto;bottom:110px;border-radius:8px 8px 0 0}
       .cassette{width:100%;border-radius:12px}
       .vinyl-wrap{width:60vw}
@@ -271,9 +294,13 @@
       nav.grid-cols-6 span{display:none}
       nav.grid-cols-6 button{padding:8px 2px}
       .bottom-player .lcd{padding:6px 8px}
-      .wa-time{font-size:28px;min-width:75px}
+      .wa-time{font-size:24px;min-width:65px}
+      .wa-lcd{min-height:50px;padding:4px 6px}
       .now-expanded .art-fallback.relative.mx-auto{max-width:45vw!important}
       .icon-btn{width:36px;height:36px;min-width:36px;min-height:36px}
+      .wa-ctrl{width:32px;height:26px}
+      .wa-ctrl.wa-play-btn{width:40px}
+      .wa-track-title{font-size:14px}
     }
     @supports(padding:env(safe-area-inset-bottom)){
       .bottom-player{padding-bottom:env(safe-area-inset-bottom)}
@@ -557,7 +584,7 @@
                       </div>
                     </div>
                   </div>
-                  <div class="flex items-center justify-center gap-2 mt-2">
+                  <div class="flex items-center justify-center gap-2 mt-1">
                     <span class="source-badge" :class="'source-'+activeSource"><span class="source-dot"></span><span x-text="activeSource==='local'?'LOCAL / ESP32':activeSource==='youtube'?'YOUTUBE':'APPLE MUSIC'"></span><button x-show="activeSource!=='local'" @click="closeAllExternal()" title="Volver a local">&times;</button></span>
                   </div>
                   <div class="wa-seek">
@@ -585,7 +612,7 @@
                     <div class="wa-track-artist" x-text="status.current?.artist||''"></div>
                     <div class="wa-track-album" x-text="(status.current?.album||'Sencillo')+' . '+formatTime(durationSec)"></div>
                   </div>
-                  <div class="flex items-center justify-center gap-2 mt-2">
+                  <div class="wa-actions flex items-center justify-center gap-2 mt-2">
                     <button @click="toggleFavorite(status.current)" :class="isFavorite(status.current?.videoId)?'favorite-on':'favorite-off'" class="icon-btn" title="Favorito" style="border-radius:0"><i data-lucide="heart" class="h-4 w-4"></i></button>
                     <button @click="radio()" class="icon-btn" title="Radio infinita" style="border-radius:0"><i data-lucide="infinity" class="h-4 w-4"></i></button>
                     <button @click="openAddPlaylist(status.current)" class="icon-btn" title="+ Playlist" style="border-radius:0"><i data-lucide="folder-plus" class="h-4 w-4"></i></button>
