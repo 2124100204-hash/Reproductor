@@ -718,13 +718,22 @@
             <p x-show="!nextTracks.length" class="text-sm" style="color:var(--muted)">No hay canciones en siguientes.</p>
           </div>
           <!-- Lyrics Karaoke -->
-          <div x-show="expandedTab==='lyrics'" class="mt-3 karaoke-box" x-ref="karaokeBox">
+          <div x-show="expandedTab==='lyrics'" class="mt-3">
             <p x-show="lyricsLoading" class="text-sm" style="color:var(--muted)">Buscando letra...</p>
             <template x-if="!lyricsLoading && lyricsText">
-              <div class="karaoke-lines">
-                <template x-for="(line,i) in lyricsLines()" :key="i">
-                  <p class="karaoke-line" :class="karaokeActive(i)?'karaoke-active':''" x-text="line||'\u00A0'" :data-idx="i"></p>
-                </template>
+              <div>
+                <div class="flex items-center justify-center gap-3 mb-2 text-xs" style="color:var(--muted)">
+                  <button @click="lyricsOffset=Math.max(lyricsOffset-2,-30);localStorage.setItem('lyrics-offset',lyricsOffset)" class="icon-btn" style="width:28px;height:28px;font-size:14px;font-weight:bold" title="Letra mas rapido">-</button>
+                  <span x-text="lyricsOffset===0?'Sincronizado':(lyricsOffset>0?'+'+lyricsOffset+'s retraso':Math.abs(lyricsOffset)+'s adelanto')"></span>
+                  <button @click="lyricsOffset=Math.min(lyricsOffset+2,30);localStorage.setItem('lyrics-offset',lyricsOffset)" class="icon-btn" style="width:28px;height:28px;font-size:14px;font-weight:bold" title="Letra mas lento">+</button>
+                </div>
+                <div class="karaoke-box" x-ref="karaokeBox">
+                  <div class="karaoke-lines">
+                    <template x-for="(line,i) in lyricsLines()" :key="i">
+                      <p class="karaoke-line" :class="karaokeActive(i)?'karaoke-active':''" x-text="line||'\u00A0'" :data-idx="i"></p>
+                    </template>
+                  </div>
+                </div>
               </div>
             </template>
           </div>
@@ -799,7 +808,7 @@
       sleep:'0',sleepHandle:null,webPlaying:false,shuffle:false,repeat:false,nextLoading:false,toasts:[],
       volume:Number(localStorage.getItem('player-volume')||'0.8'),volumeMuted:false,
       radioEnabled:localStorage.getItem('radio-enabled')!=='false',radioFillVideoId:null,
-      lyricsLoading:false,lyricsVideoId:null,
+      lyricsLoading:false,lyricsVideoId:null,lyricsOffset:Number(localStorage.getItem('lyrics-offset')||'0'),
       selectedPlaylist:null,playlistFilter:'',playlistSort:'original',
       detailSearchOpen:false,detailSearchQuery:'',detailResults:[],
       favoriteIds:[],
@@ -1400,11 +1409,8 @@
         const lines=this.lyricsLines();
         if(!lines.length)return false;
         const nonEmpty=lines.filter(l=>l.trim()).length||1;
-        const introOffset=Math.min(this.durationSec*0.08,15);
-        const outroOffset=Math.min(this.durationSec*0.05,10);
-        const lyricsWindow=this.durationSec-introOffset-outroOffset;
-        const secPerLine=Math.max(lyricsWindow/nonEmpty,0.5);
-        const adj=Math.max(this.elapsedSec-introOffset,0);
+        const secPerLine=this.durationSec/nonEmpty;
+        const adj=Math.max(this.elapsedSec-(this.lyricsOffset||0),0);
         let lineTime=0;
         for(let j=0;j<lines.length;j++){
           if(lines[j].trim()){
