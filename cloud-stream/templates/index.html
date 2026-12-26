@@ -1069,7 +1069,12 @@
         this._pendingVideoId=item.videoId;
         this.$nextTick(()=>this.embedYouTubeInCover());
         this._tryLoadVideo();
-        this.fetchRelated(item.videoId);
+        if(this._playlistQueue){
+          const remaining=this._playlistQueue.slice((this._playlistIdx||0)+1);
+          this.nextTracks=remaining;this._ytQueue=null;this._ytQueueIdx=0;
+        }else{
+          this.fetchRelated(item.videoId);
+        }
         this.lyricsVideoId=null;this.lyricsText='';this.loadLyrics();
         this.toast('YouTube: se reproduce en el navegador','play');
         this.updateMediaSession();this._startKeepAlive();this._requestWakeLock();
@@ -1176,6 +1181,7 @@
       async next(){
         if(this.nextLoading)return;this.nextLoading=true;
         try{
+          if(this._playlistQueue){const ok=await this.playlistNext();if(ok)return;this._playlistQueue=null}
           if(this.activeSource==='youtube'){
             if(this._ytQueue&&this._ytQueue.length){await this.ytQueueNext();return}
             if(this.nextTracks.length){
@@ -1204,6 +1210,11 @@
       },
       async seekTo(s){await this.seek(s)},
       async previous(){
+        if(this._playlistQueue&&(this._playlistIdx||0)>0){
+          this._playlistIdx--;
+          this.nextTracks=this._playlistQueue.slice(this._playlistIdx+1);
+          await this.play(this._playlistQueue[this._playlistIdx]);return;
+        }
         if(this.activeSource==='youtube'&&this._ytQueue){
           if((this._ytQueueIdx||0)>0){
             this._ytQueueIdx--;
@@ -1239,6 +1250,14 @@
         await fetch('/api/queue/'+i,{method:'DELETE'});this.refresh();
       },
       async jumpQueue(i){
+        if(this._playlistQueue){
+          const track=this.nextTracks[i];if(!track)return;
+          const qi=this._playlistQueue.findIndex(t=>(t.videoId||t.name)===(track.videoId||track.name));
+          if(qi>=0)this._playlistIdx=qi;
+          else this._playlistIdx=(this._playlistIdx||0)+1+i;
+          this.nextTracks=this._playlistQueue.slice(this._playlistIdx+1);
+          await this.play(track);return;
+        }
         if(this.activeSource==='youtube'){
           const track=this.nextTracks[i];if(!track)return;
           if(this._ytQueue){
@@ -1363,8 +1382,10 @@
       async playlistNext(){
         if(!this._playlistQueue||!this._playlistQueue.length)return false;
         this._playlistIdx=(this._playlistIdx||0)+1;
-        if(this._playlistIdx>=this._playlistQueue.length){this._playlistQueue=null;return false}
-        await this.play(this._playlistQueue[this._playlistIdx]);return true;
+        if(this._playlistIdx>=this._playlistQueue.length){this._playlistQueue=null;this._playlistIdx=0;return false}
+        const track=this._playlistQueue[this._playlistIdx];
+        this.nextTracks=this._playlistQueue.slice(this._playlistIdx+1);
+        await this.play(track);return true;
       },
       openAddPlaylist(item){this.pendingTrack=item;this.addPlaylistModal=true},
       async addToPlaylist(p){if(!this.pendingTrack)return;const tr=[...(p.tracks||[]),this.pendingTrack];await fetch('/api/playlists/'+p.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...p,tracks:tr})});this.addPlaylistModal=false;this.pendingTrack=null;await this.loadPlaylists();this.toast('Agregado a '+p.name,'folder-plus')},
