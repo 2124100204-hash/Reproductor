@@ -724,6 +724,15 @@ async def lyrics(video_id: str):
         raise HTTPException(502, f"No se pudo obtener la letra: {exc}")
 
 
+@app.get("/api/related/{video_id}")
+async def related_tracks(video_id: str):
+    try:
+        tracks = await fill_radio(video_id)
+        return [t for t in tracks if t.get("videoId") != video_id]
+    except Exception:
+        return []
+
+
 @app.post("/api/radio/{video_id}")
 async def radio_mode(video_id: str):
     radio.radio_enabled = not radio.radio_enabled

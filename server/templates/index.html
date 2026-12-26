@@ -575,8 +575,9 @@
           <!-- DEFAULT / Y2K / CUSTOM -->
           <template x-if="theme!=='winamp' && theme!=='cassette' && theme!=='vinyl'">
             <div class="art-fallback relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-2xl">
-              <img x-show="status.current?.thumbnail" :src="status.current?.thumbnail" referrerpolicy="no-referrer" @error="coverFallback($el,status.current?.videoId)" class="cover-image absolute inset-0 h-full w-full" alt="">
-              <i data-lucide="disc-3" class="absolute inset-0 m-auto h-20 w-20"></i>
+              <div x-show="activeSource==='youtube'&&youtubePanel" x-ref="ytEmbed" class="absolute inset-0 w-full h-full z-10 bg-black flex items-center justify-center"></div>
+              <img x-show="!(activeSource==='youtube'&&youtubePanel)&&status.current?.thumbnail" :src="status.current?.thumbnail" referrerpolicy="no-referrer" @error="coverFallback($el,status.current?.videoId)" class="cover-image absolute inset-0 h-full w-full" alt="">
+              <i x-show="!(activeSource==='youtube'&&youtubePanel)" data-lucide="disc-3" class="absolute inset-0 m-auto h-20 w-20"></i>
             </div>
           </template>
           <!-- Non-Winamp controls -->
@@ -653,15 +654,9 @@
     </div>
   </section>
 
-  <!-- YOUTUBE PANEL -->
-  <div x-show="youtubePanel" class="fixed right-3 top-20 z-50 w-[320px] max-w-[calc(100vw-24px)] border border-white/20 bg-black rounded shadow-2xl overflow-hidden">
-    <div class="relative">
-      <div id="youtube-player"></div>
-      <div class="flex items-center justify-between px-2 py-1 bg-black/90 text-[10px]">
-        <span class="source-badge source-youtube" style="border:none;background:none;padding:0"><span class="source-dot"></span> YouTube</span>
-        <button @click="closeExternal()" class="text-[10px] text-white/60 hover:text-white">&times; Cerrar</button>
-      </div>
-    </div>
+  <!-- YOUTUBE PLAYER (hidden, renders offscreen until embedded) -->
+  <div id="youtube-player-wrap" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden;pointer-events:none">
+    <div id="youtube-player"></div>
   </div>
 
   <!-- APPLE MUSIC PANEL -->
@@ -722,7 +717,7 @@
       favoriteIds:[],
       elapsedSec:0,durationSec:0,isDraggingTimeline:false,isPlaying:false,directLocal:false,
       _serverElapsed:0,_serverTime:0,_tickTimer:null,
-      _playlistQueue:null,_playlistIdx:0,
+      _playlistQueue:null,_playlistIdx:0,_ytQueue:null,_ytQueueIdx:0,
       youtubePanel:false,youtubePlayer:null,youtubeReady:false,youtubeTimer:null,localResumeName:'',
       applePanel:false,appleUrl:'',appleUrlInput:'',
       activeSource:'local',
@@ -763,7 +758,7 @@
       switchSource(s){
         if(s===this.activeSource)return;
         const prev=this.activeSource;
-        if(prev==='youtube'){clearInterval(this.youtubeTimer);if(this.youtubePlayer&&typeof this.youtubePlayer.stopVideo==='function')this.youtubePlayer.stopVideo();this.youtubePanel=false}
+        if(prev==='youtube'){clearInterval(this.youtubeTimer);if(this.youtubePlayer&&typeof this.youtubePlayer.stopVideo==='function')this.youtubePlayer.stopVideo();this.restoreYouTubePlayer();this.youtubePanel=false}
         if(prev==='apple'){this.unmountApple();this.applePanel=false}
         if(prev==='local'){const p=document.getElementById('webPlayer');if(p)p.pause();this.directLocal=false}
         this.activeSource=s;
@@ -771,7 +766,8 @@
       closeAllExternal(){
         clearInterval(this.youtubeTimer);
         if(this.youtubePlayer&&typeof this.youtubePlayer.stopVideo==='function')this.youtubePlayer.stopVideo();
-        this.youtubePanel=false;this.unmountApple();this.applePanel=false;
+        this.restoreYouTubePlayer();
+        this.youtubePanel=false;this.unmountApple();this.applePanel=false;this._ytQueue=null;this._ytQueueIdx=0;
         this.activeSource='local';this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');
         this.refreshStatusOnly().then(()=>{
           if(this.localResumeName){this.playLocal(this.localResumeName);this.localResumeName=''}
@@ -911,7 +907,9 @@
                 clearInterval(this.youtubeTimer);this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();
               }else if(e.data===YT.PlayerState.ENDED){
                 clearInterval(this.youtubeTimer);this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();
-                if(!this.playlistNext())this.closeAllExternal();
+                if(this._playlistQueue){this.playlistNext()}
+                else if(this._ytQueue&&this._ytQueue.length){this.ytQueueNext()}
+                else this.closeAllExternal();
               }
             }
           }
@@ -923,13 +921,56 @@
         this.switchSource('youtube');this.youtubePanel=true;
         this.status={...(this.status||{}),current:item,current_track:item};
         this.durationSec=Number(item.duration_sec||0);this.elapsedSec=0;
+        if(!this.expanded)this.expanded=true;
+        this.$nextTick(()=>this.embedYouTubeInCover());
         const start=()=>{if(this.youtubePlayer&&typeof this.youtubePlayer.loadVideoById==='function')this.youtubePlayer.loadVideoById(item.videoId)};
         if(this.youtubeReady)start();else setTimeout(start,500);
+        this.fetchRelated(item.videoId);
         this.toast('YouTube: se reproduce en el navegador','play');
+      },
+      embedYouTubeInCover(){
+        const wrap=document.getElementById('youtube-player-wrap');
+        const target=this.$refs.ytEmbed;
+        if(!wrap||!target)return;
+        wrap.style.cssText='';
+        target.appendChild(wrap);
+        const iframe=wrap.querySelector('iframe');
+        if(iframe){iframe.style.width='100%';iframe.style.height='100%';iframe.style.position='absolute';iframe.style.inset='0'}
+        wrap.style.width='100%';wrap.style.height='100%';wrap.style.position='relative';wrap.style.left='';wrap.style.top='';wrap.style.overflow='';wrap.style.pointerEvents='';
+      },
+      restoreYouTubePlayer(){
+        const wrap=document.getElementById('youtube-player-wrap');
+        if(!wrap)return;
+        document.body.appendChild(wrap);
+        wrap.style.cssText='position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden;pointer-events:none';
+      },
+      async fetchRelated(videoId){
+        if(!videoId)return;
+        try{
+          const r=await fetch('/api/related/'+encodeURIComponent(videoId));
+          const tracks=await r.json();
+          if(Array.isArray(tracks)&&tracks.length){
+            this._ytQueue=tracks;
+            this._ytQueueIdx=0;
+            this.status={...this.status,queue:tracks};
+          }
+        }catch(e){}
+      },
+      async ytQueueNext(){
+        if(!this._ytQueue||!this._ytQueue.length)return false;
+        this._ytQueueIdx=(this._ytQueueIdx||0)+1;
+        if(this._ytQueueIdx>=this._ytQueue.length){this._ytQueue=null;this._ytQueueIdx=0;this.closeAllExternal();return false}
+        const next=this._ytQueue[this._ytQueueIdx];
+        this.status={...(this.status||{}),current:next,current_track:next,queue:this._ytQueue.slice(this._ytQueueIdx+1)};
+        this.durationSec=Number(next.duration_sec||0);this.elapsedSec=0;
+        if(this.youtubePlayer&&typeof this.youtubePlayer.loadVideoById==='function')this.youtubePlayer.loadVideoById(next.videoId);
+        this.toast('Siguiente: '+next.title,'skip-forward');
+        return true;
       },
       async closeExternal(){
         clearInterval(this.youtubeTimer);if(this.youtubePlayer&&typeof this.youtubePlayer.stopVideo==='function')this.youtubePlayer.stopVideo();
-        this.youtubePanel=false;this.activeSource='local';this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');
+        this.restoreYouTubePlayer();
+        this.youtubePanel=false;this.activeSource='local';this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this._ytQueue=null;this._ytQueueIdx=0;
         await this.refreshStatusOnly();
         if(this.localResumeName){const p=document.getElementById('webPlayer');p.src='/api/local/'+encodeURIComponent(this.localResumeName);p.load();p.play().then(()=>{this.directLocal=true;this.webPlaying=true;this.isPlaying=true;document.body.classList.add('playing');this.refreshIcons()}).catch(()=>{});this.localResumeName=''}
         else this.startWeb();
@@ -950,8 +991,11 @@
       },
       async next(){
         if(this.nextLoading)return;this.nextLoading=true;
-        try{if(this.activeSource!=='local'){this.closeAllExternal();return}await fetch('/api/next',{method:'POST'});await this.reloadStream();await this.refresh()}
-        finally{setTimeout(()=>{this.nextLoading=false},450)}
+        try{
+          if(this.activeSource==='youtube'&&this._ytQueue&&this._ytQueue.length){await this.ytQueueNext();return}
+          if(this.activeSource!=='local'){this.closeAllExternal();return}
+          await fetch('/api/next',{method:'POST'});await this.reloadStream();await this.refresh()
+        }finally{setTimeout(()=>{this.nextLoading=false},450)}
       },
       reloadStream(){if(this.activeSource!=='local')return Promise.resolve();const p=document.getElementById('webPlayer');p.pause();p.src='/stream?t='+Date.now();p.load();return p.play().catch(()=>{})},
       async seek(s){
@@ -970,7 +1014,17 @@
       },
       async radio(){if(this.status.current?.videoId){this.radioEnabled=true;localStorage.setItem('radio-enabled','true');this.radioFillVideoId=null;await fetch('/api/radio/'+this.status.current.videoId,{method:'POST'});await this.refreshStatusOnly();this.toast('Radio infinita activada','infinity')}},
       async removeQueue(i){await fetch('/api/queue/'+i,{method:'DELETE'});this.refresh()},
-      async jumpQueue(i){await fetch('/api/queue/jump/'+i,{method:'POST'});await this.reloadStream();await this.refresh()},
+      async jumpQueue(i){
+        if(this.activeSource==='youtube'&&this._ytQueue){
+          this._ytQueueIdx=i;
+          const track=this._ytQueue[i];if(!track)return;
+          this.status={...(this.status||{}),current:track,current_track:track,queue:this._ytQueue.slice(i+1)};
+          this.durationSec=Number(track.duration_sec||0);this.elapsedSec=0;
+          if(this.youtubePlayer&&typeof this.youtubePlayer.loadVideoById==='function')this.youtubePlayer.loadVideoById(track.videoId);
+          return;
+        }
+        await fetch('/api/queue/jump/'+i,{method:'POST'});await this.reloadStream();await this.refresh()
+      },
       startWeb(){const p=document.getElementById('webPlayer');this.activeSource='local';this.directLocal=false;p.volume=this.volumeMuted?0:Number(this.volume);p.src='/stream';p.load();p.play().then(()=>{this.webPlaying=true;this.isPlaying=true;document.body.classList.add('playing');this.refreshIcons()}).catch(()=>this.toast('No se pudo iniciar /stream','circle-alert'))},
       async toggleWeb(){
         if(this.activeSource==='youtube'&&this.youtubePlayer){if(this.youtubePlayer.getPlayerState()===YT.PlayerState.PLAYING)this.youtubePlayer.pauseVideo();else this.youtubePlayer.playVideo();return}
