@@ -125,17 +125,17 @@
     .cassette-label{background:#f5f0e6;color:#30291f;font-family:"VT323",monospace;font-size:24px;text-align:center;padding:7px;border:1px solid #b9ad9c}
     .reels{display:flex;justify-content:space-around;align-items:center;margin-top:18px}
     .reel{width:92px;height:92px;border:11px dotted #30271e;border-radius:50%;background:radial-gradient(circle,#f5f0e6 0 10px,#30271e 11px 18px,#d2b36d 19px 100%)}
-    body.playing[data-theme="cassette"] .reel{animation:spin 2.1s linear infinite}
+    [data-theme="cassette"] body.playing .reel{animation:spin 2.1s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
 
     .vinyl-wrap{position:relative;width:min(420px,78vw);aspect-ratio:1}
     .vinyl{width:100%;height:100%;border-radius:50%;position:relative;background:repeating-radial-gradient(circle,#111 0 3px,#1b1b1b 4px 6px,#0c0c0c 7px 8px);box-shadow:0 25px 55px #000c,inset 18px 10px 35px #fff1,inset -20px -12px 35px #000}
     .vinyl::before{content:"";position:absolute;inset:-8%;border-radius:50%;background:linear-gradient(125deg,transparent 35%,rgba(255,255,255,.22) 43%,transparent 48%);pointer-events:none}
     .vinyl-label{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28%;aspect-ratio:1;border-radius:50%;background:#d4af37;border:5px solid #efe2c2;display:grid;place-items:center;text-align:center;color:#1a120b;font-family:"JetBrains Mono",monospace;font-size:10px;overflow:hidden;padding:8px}
-    body.playing[data-theme="vinyl"] .vinyl{animation:spin 1.818s linear infinite}
+    [data-theme="vinyl"] body.playing .vinyl{animation:spin 1.818s linear infinite}
     .tonearm{position:absolute;right:-2%;top:-4%;width:12px;height:62%;background:linear-gradient(90deg,#6d6254,#d4af37,#4b4035);transform-origin:top center;transform:rotate(24deg);border-radius:8px;box-shadow:0 4px 12px #0008;transition:transform .7s}
-    body:not(.playing)[data-theme="vinyl"] .tonearm{transform:rotate(48deg)}
-    body.playing[data-theme="vinyl"] .tonearm{transform:rotate(31deg)}
+    [data-theme="vinyl"] body:not(.playing) .tonearm{transform:rotate(48deg)}
+    [data-theme="vinyl"] body.playing .tonearm{transform:rotate(31deg)}
 
     .spectrum{height:42px;display:flex;align-items:flex-end;justify-content:center;gap:4px}
     .spectrum i{width:4px;height:8px;background:var(--accent);opacity:.85}
@@ -985,8 +985,26 @@
         }catch(e){}
       },
       selectExpandedTab(tab){this.expandedTab=tab;this.refreshIcons();if(tab==='lyrics')this.loadLyrics()},
-      setVolume(){const p=document.getElementById('webPlayer');this.volumeMuted=Number(this.volume)<=0;if(p)p.volume=this.volumeMuted?0:Number(this.volume);localStorage.setItem('player-volume',String(this.volume))},
-      toggleMute(){const p=document.getElementById('webPlayer');this.volumeMuted=!this.volumeMuted;if(this.volumeMuted){if(p)p.volume=0}else{if(Number(this.volume)<=0)this.volume=0.8;if(p)p.volume=Number(this.volume);localStorage.setItem('player-volume',String(this.volume))}},
+      setVolume(){
+        const v=Number(this.volume);this.volumeMuted=v<=0;
+        const p=document.getElementById('webPlayer');if(p)p.volume=this.volumeMuted?0:v;
+        if(this.youtubePlayer&&typeof this.youtubePlayer.setVolume==='function')this.youtubePlayer.setVolume(this.volumeMuted?0:v*100);
+        localStorage.setItem('player-volume',String(this.volume));
+      },
+      toggleMute(){
+        this.volumeMuted=!this.volumeMuted;
+        const p=document.getElementById('webPlayer');
+        if(this.volumeMuted){
+          if(p)p.volume=0;
+          if(this.youtubePlayer&&typeof this.youtubePlayer.setVolume==='function')this.youtubePlayer.setVolume(0);
+        }else{
+          if(Number(this.volume)<=0)this.volume=0.8;
+          const v=Number(this.volume);
+          if(p)p.volume=v;
+          if(this.youtubePlayer&&typeof this.youtubePlayer.setVolume==='function')this.youtubePlayer.setVolume(v*100);
+          localStorage.setItem('player-volume',String(this.volume));
+        }
+      },
       async search(){
         if(!this.query.trim()){this.toast('Escribe algo para buscar','circle-alert');return}
         this.results=[];this.toast('Buscando...','search');
@@ -1005,7 +1023,7 @@
         this.youtubePlayer=new YT.Player('youtube-player',{
           height:'100%',width:'100%',videoId:'',playerVars:{playsinline:1,rel:0,modestbranding:1},
           events:{
-            onReady:()=>{this.youtubeReady=true;if(this._pendingVideoId)this._tryLoadVideo()},
+            onReady:()=>{this.youtubeReady=true;try{this.youtubePlayer.setVolume(this.volumeMuted?0:Number(this.volume)*100)}catch(e){};if(this._pendingVideoId)this._tryLoadVideo()},
             onStateChange:(e)=>{
               if(e.data===YT.PlayerState.PLAYING){
                 this.activeSource='youtube';this.webPlaying=true;this.isPlaying=true;document.body.classList.add('playing');this.refreshIcons();
@@ -1017,7 +1035,11 @@
                 clearInterval(this.youtubeTimer);this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();
                 this.updateMediaSession();this._stopKeepAlive();this._releaseWakeLock();
               }else if(e.data===YT.PlayerState.ENDED){
-                clearInterval(this.youtubeTimer);this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();
+                clearInterval(this.youtubeTimer);
+                if(this.repeat&&this.activeSource==='youtube'&&this.youtubePlayer){
+                  this.youtubePlayer.seekTo(0,true);this.youtubePlayer.playVideo();return;
+                }
+                this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();
                 this._stopKeepAlive();this._releaseWakeLock();
                 if(this._playlistQueue){this.playlistNext()}
                 else if(this._ytQueue&&this._ytQueue.length){this.ytQueueNext()}
