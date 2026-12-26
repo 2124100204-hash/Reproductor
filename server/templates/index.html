@@ -1209,9 +1209,12 @@
       },
       async jumpQueue(i){
         if(this.activeSource==='youtube'){
-          const track=(this._ytQueue||this.nextTracks)[i];if(!track)return;
-          if(this._ytQueue){this._ytQueueIdx=i;this.nextTracks=this._ytQueue.slice(i+1)}
-          else{this.nextTracks.splice(0,i+1)}
+          const track=this.nextTracks[i];if(!track)return;
+          if(this._ytQueue){
+            const qi=this._ytQueue.findIndex(t=>t.videoId===track.videoId);
+            if(qi>=0){this._ytQueueIdx=qi;this.nextTracks=this._ytQueue.slice(qi+1)}
+            else this.nextTracks.splice(0,i+1);
+          }else{this.nextTracks.splice(0,i+1)}
           this.status={...(this.status||{}),current:track,current_track:track};
           this.durationSec=Number(track.duration_sec||0);this.elapsedSec=0;
           this._pendingVideoId=track.videoId;this._tryLoadVideo();
