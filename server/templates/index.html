@@ -684,7 +684,7 @@
         <!-- SIDEBAR -->
         <aside class="surface p-3">
           <div class="grid grid-cols-2 gap-2">
-            <button @click="selectExpandedTab('queue')" :class="expandedTab==='queue'?'tab-active':''" class="now-tab">Siguientes</button>
+            <button @click="selectExpandedTab('queue')" :class="expandedTab==='queue'?'tab-active':''" class="now-tab">Siguientes <span x-show="nextTracks.length" x-text="'('+nextTracks.length+')'" class="text-xs opacity-70"></span></button>
             <button @click="selectExpandedTab('lyrics')" :class="expandedTab==='lyrics'?'tab-active':''" class="now-tab">Letra</button>
           </div>
           <!-- Winamp Playlist -->
@@ -1037,17 +1037,30 @@
       embedYouTubeInCover(){
         const wrap=document.getElementById('youtube-player-wrap');
         const target=this.$refs.ytEmbed;
-        if(!wrap||!target){setTimeout(()=>this.embedYouTubeInCover(),200);return}
-        if(wrap.parentElement===target)return;
-        wrap.style.cssText='width:100%;height:100%;position:absolute;inset:0';
-        target.appendChild(wrap);
+        if(!wrap)return;
+        if(!target){
+          wrap.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+          return;
+        }
+        const r=target.getBoundingClientRect();
+        if(r.width<10||r.height<10){setTimeout(()=>this.embedYouTubeInCover(),200);return}
+        wrap.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:15;overflow:hidden;pointer-events:auto;border-radius:inherit`;
         const iframe=wrap.querySelector('iframe');
-        if(iframe){iframe.style.cssText='width:100%;height:100%;position:absolute;inset:0;border:none'}
+        if(iframe)iframe.style.cssText='width:100%;height:100%;border:none';
+        if(!this._ytOverlayRaf){
+          const sync=()=>{
+            if(!this.youtubePanel||this.activeSource!=='youtube'){this._ytOverlayRaf=null;return}
+            const t2=this.$refs.ytEmbed;
+            if(t2){const r2=t2.getBoundingClientRect();wrap.style.left=r2.left+'px';wrap.style.top=r2.top+'px';wrap.style.width=r2.width+'px';wrap.style.height=r2.height+'px'}
+            this._ytOverlayRaf=requestAnimationFrame(sync);
+          };
+          this._ytOverlayRaf=requestAnimationFrame(sync);
+        }
       },
       restoreYouTubePlayer(){
+        if(this._ytOverlayRaf){cancelAnimationFrame(this._ytOverlayRaf);this._ytOverlayRaf=null}
         const wrap=document.getElementById('youtube-player-wrap');
         if(!wrap)return;
-        document.body.appendChild(wrap);
         wrap.style.cssText='position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden;pointer-events:none';
       },
       async fetchRelated(videoId,retry=0){
