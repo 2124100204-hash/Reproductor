@@ -691,40 +691,57 @@ def fallback_search(query):
 
 
 @app.get("/api/lyrics/{video_id}")
-async def lyrics(video_id: str):
+async def lyrics(video_id: str, q: str = ""):
     if not YTMusic:
         return {"available": False, "lyrics": "ytmusicapi no disponible"}
 
+    def _extract_lid(watch):
+        lid = watch.get("lyricsBrowseId")
+        if lid:
+            return lid
+        lv = watch.get("lyrics")
+        if isinstance(lv, dict):
+            lid = lv.get("browseId") or lv.get("lyricsBrowseId")
+        elif isinstance(lv, str) and lv:
+            lid = lv
+        if not lid and watch.get("tracks"):
+            tv = watch["tracks"][0].get("lyrics") if watch["tracks"] else None
+            if isinstance(tv, dict):
+                lid = tv.get("browseId")
+            elif isinstance(tv, str) and tv:
+                lid = tv
+        return lid
+
     def get():
         ytmusic = YTMusic()
-        try:
-            watch = ytmusic.get_watch_playlist(videoId=video_id) or {}
-        except Exception as e:
-            print(f"[lyrics] get_watch_playlist failed: {e}")
-            return {"available": False, "lyrics": "Letra no disponible para esta pista"}
-        lyrics_id = watch.get("lyricsBrowseId")
-        if not lyrics_id:
-            lyrics_value = watch.get("lyrics")
-            if isinstance(lyrics_value, dict):
-                lyrics_id = lyrics_value.get("browseId") or lyrics_value.get("lyricsBrowseId")
-            elif isinstance(lyrics_value, str):
-                lyrics_id = lyrics_value
-        if not lyrics_id and watch.get("tracks"):
-            track_value = watch["tracks"][0].get("lyrics")
-            lyrics_id = track_value.get("browseId") if isinstance(track_value, dict) else track_value
-        if not lyrics_id:
-            return {"available": False, "lyrics": "Letra no disponible para esta pista"}
-        try:
-            data = ytmusic.get_lyrics(lyrics_id)
-        except Exception as e:
-            print(f"[lyrics] get_lyrics failed: {e}")
-            return {"available": False, "lyrics": "Letra no disponible para esta pista"}
-        if not data:
-            return {"available": False, "lyrics": "Letra no disponible para esta pista"}
-        text = data.get("lyrics") if isinstance(data, dict) else data
-        if not text:
-            return {"available": False, "lyrics": "Letra no disponible para esta pista"}
-        return {"available": True, "lyrics": text}
+        vids = [video_id]
+        if q:
+            try:
+                sr = ytmusic.search(q, filter="songs", limit=3)
+                for r in sr:
+                    v = r.get("videoId")
+                    if v and v not in vids:
+                        vids.append(v)
+            except Exception:
+                pass
+        for vid in vids:
+            try:
+                watch = ytmusic.get_watch_playlist(videoId=vid) or {}
+            except Exception:
+                continue
+            lid = _extract_lid(watch)
+            if not lid:
+                continue
+            try:
+                data = ytmusic.get_lyrics(lid)
+            except Exception:
+                continue
+            if not data:
+                continue
+            text = data.get("lyrics") if isinstance(data, dict) else data
+            if text:
+                return {"available": True, "lyrics": text}
+        return {"available": False, "lyrics": "Letra no disponible para esta pista"}
 
     try:
         return await asyncio.to_thread(get)
