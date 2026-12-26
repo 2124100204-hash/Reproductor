@@ -1483,22 +1483,38 @@ async def pwa_manifest():
 @app.get("/sw.js")
 async def service_worker():
     sw_code = """
+const CACHE='mixtape-v2';
 self.addEventListener('install', e => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys().then(ks=>{
+    const hadOld=ks.some(k=>k!==CACHE);
+    return Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))
+    .then(()=>self.clients.claim())
+    .then(()=>{if(hadOld)self.clients.matchAll({type:'window'}).then(cs=>cs.forEach(c=>{try{c.navigate(c.url)}catch(e){}}))});
+  })
+));
 self.addEventListener('fetch', e => {
   if (e.request.url.includes('/stream') || e.request.url.includes('/api/')) return;
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then(r => r || fetch(e.request).then(resp => {
       if (resp.status === 200) {
         const c = resp.clone();
-        caches.open('mixtape-v1').then(cache => cache.put(e.request, c));
+        caches.open(CACHE).then(cache => cache.put(e.request, c));
       }
       return resp;
     })).catch(() => caches.match('/'))
   );
 });
 """
-    return Response(content=sw_code.strip(), media_type="application/javascript")
+    return Response(
+        content=sw_code.strip(),
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
 
 
 if __name__ == "__main__":

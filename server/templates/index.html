@@ -974,7 +974,13 @@
         this.radioFillVideoId=vid;await fetch('/api/radio/'+encodeURIComponent(vid),{method:'POST'});await this.refreshStatusOnly();
         if((this.status.queue||[]).length)this.nextTracks=this.status.queue;
       },
-      async refreshStatusOnly(){try{const r=await fetch('/api/status');this.status=await r.json()}catch(e){}},
+      async refreshStatusOnly(){
+        try{
+          const r=await fetch('/api/status');const s=await r.json();
+          if(this.activeSource!=='local'){const c=this.status.current;const ct=this.status.current_track;this.status={...s,current:c,current_track:ct}}
+          else this.status=s;
+        }catch(e){}
+      },
       selectExpandedTab(tab){this.expandedTab=tab;this.refreshIcons();if(tab==='lyrics')this.loadLyrics()},
       setVolume(){const p=document.getElementById('webPlayer');this.volumeMuted=Number(this.volume)<=0;if(p)p.volume=this.volumeMuted?0:Number(this.volume);localStorage.setItem('player-volume',String(this.volume))},
       toggleMute(){const p=document.getElementById('webPlayer');this.volumeMuted=!this.volumeMuted;if(this.volumeMuted){if(p)p.volume=0}else{if(Number(this.volume)<=0)this.volume=0.8;if(p)p.volume=Number(this.volume);localStorage.setItem('player-volume',String(this.volume))}},
@@ -1325,7 +1331,10 @@
       }
     }
   }
-  if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}
+  if('serviceWorker' in navigator){
+    caches.keys().then(ks=>ks.filter(k=>k==='mixtape-v1').forEach(k=>caches.delete(k)));
+    navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{})}).catch(()=>{});
+  }
   </script>
 </body>
 </html>
