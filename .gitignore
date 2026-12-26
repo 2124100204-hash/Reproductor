@@ -6,3 +6,12 @@ playlists.json
 dist/
 build/
 .env
+.pytest_cache/
+*.bin
+*.rar
+stream-check.mp3
+paced-stream.mp3
+pipe-test.mp3
+stream-probe.mp3
+stream-test.bin
+test-output.mp3
