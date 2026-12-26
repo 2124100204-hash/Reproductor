@@ -693,11 +693,15 @@ def fallback_search(query):
 @app.get("/api/lyrics/{video_id}")
 async def lyrics(video_id: str):
     if not YTMusic:
-        raise HTTPException(503, "ytmusicapi no disponible")
+        return {"available": False, "lyrics": "ytmusicapi no disponible"}
 
     def get():
         ytmusic = YTMusic()
-        watch = ytmusic.get_watch_playlist(videoId=video_id) or {}
+        try:
+            watch = ytmusic.get_watch_playlist(videoId=video_id) or {}
+        except Exception as e:
+            print(f"[lyrics] get_watch_playlist failed: {e}")
+            return {"available": False, "lyrics": "Letra no disponible para esta pista"}
         lyrics_id = watch.get("lyricsBrowseId")
         if not lyrics_id:
             lyrics_value = watch.get("lyrics")
@@ -710,7 +714,11 @@ async def lyrics(video_id: str):
             lyrics_id = track_value.get("browseId") if isinstance(track_value, dict) else track_value
         if not lyrics_id:
             return {"available": False, "lyrics": "Letra no disponible para esta pista"}
-        data = ytmusic.get_lyrics(lyrics_id)
+        try:
+            data = ytmusic.get_lyrics(lyrics_id)
+        except Exception as e:
+            print(f"[lyrics] get_lyrics failed: {e}")
+            return {"available": False, "lyrics": "Letra no disponible para esta pista"}
         if not data:
             return {"available": False, "lyrics": "Letra no disponible para esta pista"}
         text = data.get("lyrics") if isinstance(data, dict) else data
@@ -721,7 +729,8 @@ async def lyrics(video_id: str):
     try:
         return await asyncio.to_thread(get)
     except Exception as exc:
-        raise HTTPException(502, f"No se pudo obtener la letra: {exc}")
+        print(f"[lyrics] thread error: {exc}")
+        return {"available": False, "lyrics": "Letra no disponible para esta pista"}
 
 
 @app.get("/api/related/{video_id}")

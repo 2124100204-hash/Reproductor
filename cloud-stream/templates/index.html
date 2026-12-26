@@ -817,9 +817,11 @@
           player.addEventListener('pause',()=>{this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons()});
           player.addEventListener('ended',()=>{this.webPlaying=false;this.isPlaying=false;document.body.classList.remove('playing');this.refreshIcons();if(this._playlistQueue){this.playlistNext()}else if(this.activeSource==='local'){this.next()}});
         }
+        this.restoreSession();
         this.setTheme(this.theme);await this.refresh();await this.loadPlaylists();await this.loadLocal();
         this.setupYouTube();
         setInterval(()=>this.refresh(),2500);
+        setInterval(()=>this.saveSession(),3000);
         this._tickTimer=setInterval(()=>{
           if(!this.isPlaying||this.isDraggingTimeline)return;
           if(this.activeSource==='youtube'||this.directLocal)return;
@@ -953,7 +955,7 @@
               if(p&&p.paused){p.play().catch(()=>{})}
             }
           }
-          if(this.status.current?.videoId&&prev!==this.status.current.videoId){this.lyricsVideoId=null;if(this.expandedTab==='lyrics')this.loadLyrics()}
+          if(this.status.current?.videoId&&prev!==this.status.current.videoId){this.lyricsVideoId=null;this.lyricsText='';this.loadLyrics()}
           await this.ensureRadio();
         }catch(e){}
       },
@@ -1016,6 +1018,7 @@
           if(this.youtubeReady)setTimeout(start,300);else setTimeout(start,800);
         });
         this.fetchRelated(item.videoId);
+        this.lyricsVideoId=null;this.lyricsText='';this.loadLyrics();
         this.toast('YouTube: se reproduce en el navegador','play');
       },
       embedYouTubeInCover(){
@@ -1034,7 +1037,7 @@
         document.body.appendChild(wrap);
         wrap.style.cssText='position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden;pointer-events:none';
       },
-      async fetchRelated(videoId){
+      async fetchRelated(videoId,retry=0){
         if(!videoId)return;
         try{
           const cur=this.status.current||{};
@@ -1045,8 +1048,13 @@
             this._ytQueue=tracks;
             this._ytQueueIdx=0;
             this.status={...this.status,queue:tracks};
+            return;
           }
         }catch(e){}
+        if(retry<2){
+          await new Promise(ok=>setTimeout(ok,2000));
+          return this.fetchRelated(videoId,retry+1);
+        }
       },
       async ytQueueNext(){
         if(!this._ytQueue||!this._ytQueue.length)return false;
@@ -1174,13 +1182,25 @@
         fetch('/api/local/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:'local',name,title:name})});
         p.play().then(()=>{this.webPlaying=true;this.isPlaying=true;document.body.classList.add('playing');this.refreshIcons();this.toast('Reproduciendo archivo local','play')}).catch(()=>this.toast('No se pudo iniciar el archivo local','circle-alert'));
       },
-      async loadLyrics(){
+      async loadLyrics(retry=0){
         const vid=this.status.current?.videoId;
-        if(!vid){this.lyricsText='Letra no disponible para esta pista';this.expandedTab='lyrics';return}
+        if(!vid){this.lyricsText='Letra no disponible para esta pista';return}
         if(this.lyricsLoading&&this.lyricsVideoId===vid)return;
-        this.lyricsVideoId=vid;this.lyricsLoading=true;this.lyricsText='Buscando letra...';this.expandedTab='lyrics';
-        try{const r=await fetch('/api/lyrics/'+encodeURIComponent(vid));const d=await r.json().catch(()=>null);if(r.ok&&d)this.lyricsText=d.available===false?'Letra no disponible para esta pista':(d.lyrics||d.text||'Letra no disponible para esta pista');else this.lyricsText='Letra no disponible para esta pista'}
-        catch(e){this.lyricsText='Letra no disponible para esta pista'}finally{this.lyricsLoading=false}
+        this.lyricsVideoId=vid;this.lyricsLoading=true;
+        if(!this.lyricsText||this.lyricsText==='Letra no disponible para esta pista')this.lyricsText='Buscando letra...';
+        try{
+          const r=await fetch('/api/lyrics/'+encodeURIComponent(vid));
+          const d=await r.json().catch(()=>null);
+          if(r.ok&&d&&d.available!==false&&(d.lyrics||d.text)){
+            this.lyricsText=d.lyrics||d.text;
+          }else{
+            if(retry<1){this.lyricsLoading=false;await new Promise(ok=>setTimeout(ok,3000));return this.loadLyrics(retry+1)}
+            this.lyricsText='Letra no disponible para esta pista';
+          }
+        }catch(e){
+          if(retry<1){this.lyricsLoading=false;await new Promise(ok=>setTimeout(ok,3000));return this.loadLyrics(retry+1)}
+          this.lyricsText='Letra no disponible para esta pista';
+        }finally{this.lyricsLoading=false}
       },
       lyricsLines(){
         if(!this.lyricsText)return[];
@@ -1208,6 +1228,39 @@
       },
       saveGift(){localStorage.setItem('gift-dedication',this.dedication);localStorage.setItem('gift-seen','1');this.giftModal=false;this.toast('Dedicatoria guardada','heart')},
       eggTap(){this._eggTaps=(this._eggTaps||0)+1;clearTimeout(this._eggTimer);this._eggTimer=setTimeout(()=>{this._eggTaps=0},800);if(this._eggTaps>=3){this._eggTaps=0;this.giftModal=true}},
+      saveSession(){
+        try{
+          const s={
+            current:this.status.current||null,
+            queue:this.status.queue||[],
+            activeSource:this.activeSource,
+            lyricsText:this.lyricsText||'',
+            lyricsVideoId:this.lyricsVideoId,
+            ytQueue:this._ytQueue,
+            ytQueueIdx:this._ytQueueIdx,
+            expanded:this.expanded,
+            expandedTab:this.expandedTab
+          };
+          sessionStorage.setItem('player-session',JSON.stringify(s));
+        }catch(e){}
+      },
+      restoreSession(){
+        try{
+          const raw=sessionStorage.getItem('player-session');
+          if(!raw)return;
+          const s=JSON.parse(raw);
+          if(s.current){
+            this.status={...(this.status||{}),current:s.current,current_track:s.current,queue:s.queue||[]};
+            this.activeSource=s.activeSource||'local';
+            if(s.lyricsText&&s.lyricsText!=='Buscando letra...'){this.lyricsText=s.lyricsText;this.lyricsVideoId=s.lyricsVideoId}
+            if(s.ytQueue){this._ytQueue=s.ytQueue;this._ytQueueIdx=s.ytQueueIdx||0}
+            if(s.expanded)this.expanded=true;
+            if(s.expandedTab)this.expandedTab=s.expandedTab;
+            if(!this.lyricsText&&s.current.videoId)this.loadLyrics();
+            if(!(s.queue||[]).length&&s.current.videoId)this.fetchRelated(s.current.videoId);
+          }
+        }catch(e){}
+      },
 
       async loadShareInfo(){
         try{
