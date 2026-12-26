@@ -1484,27 +1484,34 @@
         }catch(e){}
       },
       savePlaylistsLocal(){
-        try{localStorage.setItem('playlists-backup',JSON.stringify(this.playlists))}catch(e){}
+        try{
+          const cur=JSON.stringify(this.playlists);
+          const prev=localStorage.getItem('playlists-backup')||'[]';
+          const prevArr=JSON.parse(prev);
+          const prevTotal=prevArr.reduce((s,p)=>(s+(p.tracks||[]).length),0);
+          const curTotal=(this.playlists||[]).reduce((s,p)=>(s+(p.tracks||[]).length),0);
+          if(curTotal>=prevTotal)localStorage.setItem('playlists-backup',cur);
+        }catch(e){}
       },
       async restorePlaylistsIfEmpty(){
         try{
           const backup=JSON.parse(localStorage.getItem('playlists-backup')||'[]');
           if(!backup.length)return;
           const server=this.playlists||[];
-          const serverFav=(server.find(p=>p.id==='favorites')?.tracks||[]);
-          const backupFav=(backup.find(p=>p.id==='favorites')?.tracks||[]);
-          if(server.length<=1&&serverFav.length===0&&backupFav.length>0){
-            for(const p of backup){
-              if(p.id==='favorites'){
-                await fetch('/api/playlists/favorites',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
-              }else{
-                const exists=server.find(sp=>sp.id===p.id);
-                if(!exists)await fetch('/api/playlists',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
-              }
+          let restored=false;
+          for(const bp of backup){
+            const sp=server.find(p=>p.id===bp.id);
+            const bpTracks=(bp.tracks||[]).length;
+            const spTracks=(sp?.tracks||[]).length;
+            if(!sp&&bpTracks>0){
+              await fetch('/api/playlists',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(bp)});
+              restored=true;
+            }else if(sp&&spTracks<bpTracks){
+              await fetch('/api/playlists/'+bp.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(bp)});
+              restored=true;
             }
-            await this.loadPlaylists();
-            this.toast('Playlists restauradas','folder-check');
           }
+          if(restored){await this.loadPlaylists();this.toast('Playlists restauradas','folder-check')}
         }catch(e){}
       },
 
