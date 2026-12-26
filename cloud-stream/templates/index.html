@@ -614,22 +614,43 @@
       <h2 class="font-bold text-lg mb-3">Mini juegos</h2>
       <p class="text-sm mb-4" style="color:var(--muted)">Juega mientras escuchas musica. La cancion sigue sonando.</p>
       <div class="grid gap-3">
-        <div class="surface p-4 rounded-xl cursor-pointer" @click="activeGame=activeGame==='brick'?null:'brick';$nextTick(()=>{if(activeGame==='brick')startBrickBreaker()})">
+        <button class="surface p-4 rounded-xl text-left w-full" @click="activeGame='brick';$nextTick(()=>startBrickBreaker())">
           <div class="flex items-center gap-3">
-            <div class="h-12 w-12 rounded-lg flex items-center justify-center" style="background:var(--accent)"><i data-lucide="grid-3x3" class="h-6 w-6" style="color:#fff"></i></div>
-            <div>
-              <h3 class="font-bold">BrickBreaker</h3>
-              <p class="text-xs" style="color:var(--muted)">Clasico de BlackBerry. Rompe los bloques.</p>
-            </div>
-            <i :data-lucide="activeGame==='brick'?'chevron-up':'chevron-down'" class="ml-auto h-5 w-5" style="color:var(--muted)"></i>
+            <div class="h-12 w-12 rounded-lg flex items-center justify-center shrink-0" style="background:#ff4444"><i data-lucide="grid-3x3" class="h-6 w-6" style="color:#fff"></i></div>
+            <div class="min-w-0 flex-1"><h3 class="font-bold">BrickBreaker</h3><p class="text-xs" style="color:var(--muted)">Clasico de BlackBerry. Rompe bloques, capsulas de poder.</p></div>
+            <i data-lucide="chevron-right" class="h-5 w-5 shrink-0" style="color:var(--muted)"></i>
           </div>
-        </div>
-        <div x-show="activeGame==='brick'" x-transition class="flex justify-center">
-          <canvas id="brickCanvas" style="border-radius:12px;background:#0a0a0a;max-width:100%;touch-action:none"></canvas>
-        </div>
+        </button>
+        <button class="surface p-4 rounded-xl text-left w-full" @click="activeGame='snake';$nextTick(()=>startSnakeGame())">
+          <div class="flex items-center gap-3">
+            <div class="h-12 w-12 rounded-lg flex items-center justify-center shrink-0" style="background:#1db954"><i data-lucide="smartphone" class="h-6 w-6" style="color:#fff"></i></div>
+            <div class="min-w-0 flex-1"><h3 class="font-bold">Snake</h3><p class="text-xs" style="color:var(--muted)">Clasico Nokia. Modo clasico o sin paredes.</p></div>
+            <i data-lucide="chevron-right" class="h-5 w-5 shrink-0" style="color:var(--muted)"></i>
+          </div>
+        </button>
       </div>
     </section>
   </main>
+
+  <!-- GAME FULLSCREEN -->
+  <section x-show="activeGame" class="fixed inset-0 z-40 flex flex-col" style="background:var(--bg)" x-transition.opacity>
+    <div class="flex items-center justify-between px-4 py-3" style="background:var(--surface)">
+      <button @click="closeGame()" class="flex items-center gap-1 text-sm" style="color:var(--accent)"><i data-lucide="chevron-left" class="h-5 w-5"></i> Juegos</button>
+      <span class="font-bold text-sm" x-text="activeGame==='brick'?'BrickBreaker':'Snake'"></span>
+      <div class="w-12"></div>
+    </div>
+    <div class="flex-1 flex items-center justify-center overflow-hidden p-2">
+      <canvas x-show="activeGame==='brick'" id="brickCanvas" style="border-radius:12px;background:#0a0a0a;max-width:100%;touch-action:none"></canvas>
+      <canvas x-show="activeGame==='snake'" id="snakeCanvas" style="border-radius:8px;max-width:100%;touch-action:none"></canvas>
+    </div>
+    <!-- Mini player bar in games -->
+    <div x-show="status.current?.title" class="flex items-center gap-3 px-4 py-2" style="background:var(--surface)">
+      <div class="art-fallback relative h-10 w-10 shrink-0 rounded overflow-hidden"><img x-show="status.current?.thumbnail" :src="status.current?.thumbnail" referrerpolicy="no-referrer" class="absolute inset-0 h-full w-full object-cover" alt=""><i data-lucide="disc-3" class="absolute inset-0 m-auto h-4 w-4"></i></div>
+      <div class="min-w-0 flex-1"><div class="truncate text-sm font-medium" x-text="status.current?.title||''"></div><div class="truncate text-xs" style="color:var(--muted)" x-text="status.current?.artist||''"></div></div>
+      <button @click="toggleWeb()" class="icon-btn accent shrink-0"><i :data-lucide="webPlaying?'pause':'play'" class="h-5 w-5"></i></button>
+      <button @click="next()" class="icon-btn shrink-0"><i data-lucide="skip-forward" class="h-5 w-5"></i></button>
+    </div>
+  </section>
 
   <!-- BOTTOM PLAYER BAR -->
   <div class="bottom-player">
@@ -1067,8 +1088,9 @@
         return !!(fav?.tracks||[]).some(t=>String(t.videoId||t.id||'')===vidStr);
       },
       async toggleFavorite(track){
+        if(!track)return;
         const vid=track?.videoId||track?.id;
-        if(!vid){this.toast('No hay pista seleccionada','circle-alert');return}
+        if(!vid)return;
         const r=await fetch('/api/favorites/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...track,videoId:vid,id:vid})});
         const d=await r.json();
         this.favoriteIds=Array.isArray(d.favorites)?d.favorites.map(String):[];
@@ -1474,6 +1496,8 @@
       _releaseWakeLock(){if(this._wakeLock){this._wakeLock.release().catch(()=>{});this._wakeLock=null}},
       sleepTimer(){clearTimeout(this.sleepHandle);if(+this.sleep)this.sleepHandle=setTimeout(()=>{fetch('/api/stop',{method:'POST'});this.toast('Temporizador completado','timer')},+this.sleep*60000)},
       startBrickBreaker(){if(this._brickGame){this._brickGame.start();return}this._brickGame=initBrickBreaker('brickCanvas');if(this._brickGame)this._brickGame.start()},
+      startSnakeGame(){if(this._snakeGame){this._snakeGame.start();return}this._snakeGame=initSnakeGame('snakeCanvas');if(this._snakeGame)this._snakeGame.start()},
+      closeGame(){if(this._brickGame)this._brickGame.stop();if(this._snakeGame)this._snakeGame.stop();this.activeGame=null;this.refreshIcons()},
       async loadPlaylists(){this.playlists=await(await fetch('/api/playlists')).json();const fav=this.playlists.find(p=>p.id==='favorites');this.favoriteIds=(fav?.tracks||[]).map(t=>String(t.videoId||t.id||'')).filter(Boolean);this.savePlaylistsLocal()},
       openPlaylistDetail(p){this.selectedPlaylist=JSON.parse(JSON.stringify(p));this.playlistFilter='';this.playlistSort='original';this.detailSearchOpen=false;this.detailResults=[];this.plEditMode=false;this.refreshIcons()},
       playlistTrackCount(p){return(p.tracks||[]).length},
@@ -1731,6 +1755,108 @@
       ctx.fillStyle='#ff4444';ctx.shadowColor='#ff4444';ctx.shadowBlur=4;for(const l of lasers)ctx.fillRect(l.x,l.y,l.w,l.h);ctx.shadowBlur=0}
     let aId=null;function loop(){update();draw();aId=requestAnimationFrame(loop)}
     return{start(){if(!aId)loop()},stop(){if(aId){cancelAnimationFrame(aId);aId=null}},canvas}
+  }
+
+  // ═══ SNAKE GAME ═══
+  function initSnakeGame(canvasId){
+    const canvas=document.getElementById(canvasId);if(!canvas)return null;
+    const ctx=canvas.getContext('2d');
+    const CELL=16;let cols,rows;
+    function resize(){const p=canvas.parentElement;const w=Math.min(p.clientWidth-16,400);cols=Math.floor(w/CELL);rows=Math.floor(Math.min(w*1.4,window.innerHeight-240)/CELL);canvas.width=cols*CELL;canvas.height=rows*CELL}
+    resize();
+    const LCD={bg:'#9bbc0f',light:'#8bac0f',dark:'#306230',darkest:'#0f380f'};
+    let state='menu',mode='classic',snake,dir,nextDir,food,special,specialTimer,score,hiScore,speed,tick,aId=null;
+    hiScore=Number(localStorage.getItem('snake-hiscore')||'0');
+    function init(){resize();snake=[{x:Math.floor(cols/2),y:Math.floor(rows/2)}];for(let i=1;i<3;i++)snake.push({x:snake[0].x-i,y:snake[0].y});dir={x:1,y:0};nextDir={x:1,y:0};score=0;speed=150;tick=0;placeFood();special=null;specialTimer=0}
+    function placeFood(){let p;do{p={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)}}while(snake.some(s=>s.x===p.x&&s.y===p.y));food=p}
+    function placeSpecial(){let p;do{p={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)}}while(snake.some(s=>s.x===p.x&&s.y===p.y)||(food.x===p.x&&food.y===p.y));special={...p,life:60}}
+    // Input
+    let touchStart=null;
+    function kd(e){
+      if(state==='menu'){if(e.key==='1')mode='classic';if(e.key==='2')mode='nowall';if(e.key==='Enter'||e.key===' '){e.preventDefault();state='playing';init()}return}
+      if(state==='over'){if(e.key==='Enter'||e.key===' '){e.preventDefault();state='menu'}return}
+      const k=e.key;
+      if((k==='ArrowUp'||k==='w')&&dir.y!==1)nextDir={x:0,y:-1};
+      if((k==='ArrowDown'||k==='s')&&dir.y!==-1)nextDir={x:0,y:1};
+      if((k==='ArrowLeft'||k==='a')&&dir.x!==1)nextDir={x:-1,y:0};
+      if((k==='ArrowRight'||k==='d')&&dir.x!==-1)nextDir={x:1,y:0};
+      if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
+    }
+    function tstart(e){const t=e.touches[0];touchStart={x:t.clientX,y:t.clientY};
+      if(state==='menu'){state='playing';init()}else if(state==='over'){state='menu'}}
+    function tmove(e){if(!touchStart||state!=='playing')return;e.preventDefault();const t=e.touches[0];const dx=t.clientX-touchStart.x,dy=t.clientY-touchStart.y;
+      if(Math.abs(dx)<20&&Math.abs(dy)<20)return;
+      if(Math.abs(dx)>Math.abs(dy)){if(dx>0&&dir.x!==(-1))nextDir={x:1,y:0};else if(dx<0&&dir.x!==1)nextDir={x:-1,y:0}}
+      else{if(dy>0&&dir.y!==(-1))nextDir={x:0,y:1};else if(dy<0&&dir.y!==1)nextDir={x:0,y:-1}}
+      touchStart={x:t.clientX,y:t.clientY}}
+    document.addEventListener('keydown',kd);
+    canvas.addEventListener('touchstart',tstart);canvas.addEventListener('touchmove',tmove,{passive:false});
+    canvas.addEventListener('click',()=>{if(state==='menu'){state='playing';init()}else if(state==='over'){state='menu'}});
+    let lastTime=0;
+    function update(now){
+      if(state!=='playing')return;
+      if(now-lastTime<speed)return;lastTime=now;
+      dir={...nextDir};
+      const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+      if(mode==='nowall'){head.x=(head.x+cols)%cols;head.y=(head.y+rows)%rows}
+      else{if(head.x<0||head.x>=cols||head.y<0||head.y>=rows){die();return}}
+      if(snake.some(s=>s.x===head.x&&s.y===head.y)){die();return}
+      snake.unshift(head);
+      let ate=false;
+      if(head.x===food.x&&head.y===food.y){score+=10;ate=true;placeFood();speed=Math.max(60,150-Math.floor(score/50)*5)}
+      if(special&&head.x===special.x&&head.y===special.y){score+=50;ate=true;special=null}
+      if(!ate)snake.pop();
+      tick++;if(tick%80===0&&!special)placeSpecial();
+      if(special){special.life--;if(special.life<=0)special=null}
+    }
+    function die(){state='over';if(score>hiScore){hiScore=score;localStorage.setItem('snake-hiscore',String(hiScore))}}
+    function draw(){
+      resize();ctx.fillStyle=LCD.bg;ctx.fillRect(0,0,canvas.width,canvas.height);
+      // Grid
+      ctx.strokeStyle=LCD.light;ctx.lineWidth=0.5;
+      for(let x=0;x<cols;x++){ctx.beginPath();ctx.moveTo(x*CELL,0);ctx.lineTo(x*CELL,canvas.height);ctx.stroke()}
+      for(let y=0;y<rows;y++){ctx.beginPath();ctx.moveTo(0,y*CELL);ctx.lineTo(canvas.width,y*CELL);ctx.stroke()}
+      if(state==='menu'){
+        ctx.fillStyle=LCD.darkest;ctx.font='bold 24px system-ui';ctx.textAlign='center';
+        ctx.fillText('SNAKE',canvas.width/2,canvas.height/2-70);
+        ctx.font='14px system-ui';ctx.fillStyle=LCD.dark;
+        ctx.fillText('Selecciona modo:',canvas.width/2,canvas.height/2-30);
+        ctx.fillStyle=mode==='classic'?LCD.darkest:LCD.dark;ctx.font=mode==='classic'?'bold 16px system-ui':'16px system-ui';
+        ctx.fillText(mode==='classic'?'> Clasico <':'Clasico (1)',canvas.width/2,canvas.height/2+5);
+        ctx.fillStyle=mode==='nowall'?LCD.darkest:LCD.dark;ctx.font=mode==='nowall'?'bold 16px system-ui':'16px system-ui';
+        ctx.fillText(mode==='nowall'?'> Sin paredes <':'Sin paredes (2)',canvas.width/2,canvas.height/2+30);
+        // Mode toggle buttons for touch
+        ctx.fillStyle=LCD.dark;ctx.font='12px system-ui';
+        ctx.fillText('Toca un modo, luego toca para jugar',canvas.width/2,canvas.height/2+65);
+        ctx.fillText('Record: '+hiScore,canvas.width/2,canvas.height/2+90);
+        // Touch areas for mode selection
+        const modeY1=canvas.height/2-10;const modeY2=canvas.height/2+16;
+        canvas.onclick=function(e){const r=canvas.getBoundingClientRect();const cy=e.clientY-r.top;
+          if(cy>modeY1-15&&cy<modeY1+15){mode='classic';return}
+          if(cy>modeY2-15&&cy<modeY2+15){mode='nowall';return}
+          state='playing';init();canvas.onclick=null};
+        return}
+      if(state==='over'){
+        ctx.fillStyle=LCD.darkest;ctx.font='bold 24px system-ui';ctx.textAlign='center';
+        ctx.fillText('GAME OVER',canvas.width/2,canvas.height/2-30);
+        ctx.font='16px system-ui';ctx.fillStyle=LCD.dark;
+        ctx.fillText('Score: '+score,canvas.width/2,canvas.height/2+5);
+        ctx.fillText('Record: '+hiScore,canvas.width/2,canvas.height/2+30);
+        const a=.5+Math.sin(Date.now()/400)*.5;ctx.globalAlpha=a;
+        ctx.font='bold 14px system-ui';ctx.fillText('Toca para reiniciar',canvas.width/2,canvas.height/2+65);ctx.globalAlpha=1;return}
+      // HUD
+      ctx.fillStyle=LCD.darkest;ctx.font='bold 12px system-ui';ctx.textAlign='left';
+      ctx.fillText('Score: '+score,4,14);ctx.textAlign='right';ctx.fillText('Record: '+hiScore,canvas.width-4,14);
+      ctx.textAlign='center';ctx.fillText(mode==='classic'?'Clasico':'Sin paredes',canvas.width/2,14);
+      // Snake
+      snake.forEach((s,i)=>{ctx.fillStyle=i===0?LCD.darkest:LCD.dark;ctx.fillRect(s.x*CELL+1,s.y*CELL+1,CELL-2,CELL-2)});
+      // Food
+      ctx.fillStyle=LCD.darkest;ctx.beginPath();ctx.arc(food.x*CELL+CELL/2,food.y*CELL+CELL/2,CELL/2-2,0,Math.PI*2);ctx.fill();
+      // Special food
+      if(special){const a=.5+Math.sin(Date.now()/150)*.5;ctx.globalAlpha=a;ctx.fillStyle='#ff4444';ctx.fillRect(special.x*CELL+2,special.y*CELL+2,CELL-4,CELL-4);ctx.globalAlpha=1}
+    }
+    function loop(now){update(now||0);draw();aId=requestAnimationFrame(loop)}
+    return{start(){if(!aId)loop(0)},stop(){if(aId){cancelAnimationFrame(aId);aId=null}},canvas}
   }
   </script>
 </body>
