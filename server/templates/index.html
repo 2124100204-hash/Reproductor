@@ -402,12 +402,13 @@
   </header>
 
   <main class="mx-auto max-w-6xl px-3 pb-40 pt-4">
-    <nav class="surface grid grid-cols-6 gap-1 p-1 text-[11px]">
+    <nav class="surface grid grid-cols-7 gap-1 p-1 text-[10px]">
       <button class="nav-icon-btn p-2" :class="view==='home'?'active':''" @click="view='home'"><i data-lucide="house" class="mx-auto h-5"></i><span>Inicio</span></button>
       <button class="nav-icon-btn p-2" :class="view==='search'?'active':''" @click="view='search'"><i data-lucide="search" class="mx-auto h-5"></i><span>Buscar</span></button>
       <button class="nav-icon-btn p-2" :class="view==='mix'?'active':''" @click="view='mix';loadPlaylists()"><i data-lucide="cassette-tape" class="mx-auto h-5"></i><span>Mixtapes</span></button>
       <button class="nav-icon-btn p-2" :class="view==='library'?'active':''" @click="view='library';loadLocal()"><i data-lucide="library" class="mx-auto h-5"></i><span>Biblioteca</span></button>
       <button class="nav-icon-btn p-2" :class="view==='share'?'active':''" @click="view='share';loadShareInfo()"><i data-lucide="qr-code" class="mx-auto h-5"></i><span>Unirse</span></button>
+      <button class="nav-icon-btn p-2" :class="view==='more'?'active':''" @click="view='more'"><i data-lucide="gamepad-2" class="mx-auto h-5"></i><span>Mas</span></button>
       <button class="nav-icon-btn p-2" :class="expanded?'active':''" @click="expanded=true"><i data-lucide="maximize-2" class="mx-auto h-5"></i><span>Ahora</span></button>
     </nav>
 
@@ -607,6 +608,27 @@
         <p class="text-xs mt-1">No se recopilan datos personales. No hay publicidad. No hay rastreo.</p>
       </div>
     </section>
+
+    <!-- MORE / GAMES -->
+    <section x-show="view==='more'" x-transition.opacity class="mt-4">
+      <h2 class="font-bold text-lg mb-3">Mini juegos</h2>
+      <p class="text-sm mb-4" style="color:var(--muted)">Juega mientras escuchas musica. La cancion sigue sonando.</p>
+      <div class="grid gap-3">
+        <div class="surface p-4 rounded-xl cursor-pointer" @click="activeGame=activeGame==='brick'?null:'brick';$nextTick(()=>{if(activeGame==='brick')startBrickBreaker()})">
+          <div class="flex items-center gap-3">
+            <div class="h-12 w-12 rounded-lg flex items-center justify-center" style="background:var(--accent)"><i data-lucide="grid-3x3" class="h-6 w-6" style="color:#fff"></i></div>
+            <div>
+              <h3 class="font-bold">BrickBreaker</h3>
+              <p class="text-xs" style="color:var(--muted)">Clasico de BlackBerry. Rompe los bloques.</p>
+            </div>
+            <i :data-lucide="activeGame==='brick'?'chevron-up':'chevron-down'" class="ml-auto h-5 w-5" style="color:var(--muted)"></i>
+          </div>
+        </div>
+        <div x-show="activeGame==='brick'" x-transition class="flex justify-center">
+          <canvas id="brickCanvas" style="border-radius:12px;background:#0a0a0a;max-width:100%;touch-action:none"></canvas>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- BOTTOM PLAYER BAR -->
@@ -644,7 +666,7 @@
   <!-- NOW PLAYING EXPANDED -->
   <section x-show="expanded" class="now-expanded fixed inset-0 z-50 overflow-y-auto p-4" style="overflow-x:clip;max-width:100vw" x-transition.opacity>
     <div class="mx-auto max-w-5xl">
-      <div class="flex items-center justify-between"><h2 class="font-bold">Now Playing</h2><button @click="expanded=false" class="icon-btn"><i data-lucide="minimize-2"></i></button></div>
+      <div class="flex items-center justify-between"><h2 class="font-bold text-sm" style="color:var(--muted)">Now Playing</h2><button @click="expanded=false" class="icon-btn"><i data-lucide="chevron-down" class="h-5 w-5"></i></button></div>
       <div class="mt-4 grid gap-5 md:grid-cols-[1fr_330px]">
         <div class="text-center">
           <!-- WINAMP 2.x PLAYER -->
@@ -727,37 +749,53 @@
           </template>
           <!-- DEFAULT / Y2K / CUSTOM -->
           <template x-if="theme!=='winamp' && theme!=='cassette' && theme!=='vinyl'">
-            <div class="art-fallback relative mx-auto w-full max-w-md overflow-hidden rounded-2xl" :class="activeSource==='youtube'&&youtubePanel?'aspect-video':'aspect-square'">
+            <div class="art-fallback relative mx-auto overflow-hidden rounded-2xl" :class="activeSource==='youtube'&&youtubePanel?'aspect-video':'aspect-square'" style="width:min(80vw,340px);box-shadow:0 8px 40px rgba(0,0,0,.5)">
               <div x-show="activeSource==='youtube'&&youtubePanel" x-ref="ytEmbed" class="absolute inset-0 w-full h-full z-10 bg-black flex items-center justify-center"></div>
               <img x-show="!(activeSource==='youtube'&&youtubePanel)&&status.current?.thumbnail" :src="status.current?.thumbnail" referrerpolicy="no-referrer" @error="coverFallback($el,status.current?.videoId)" class="cover-image absolute inset-0 h-full w-full" alt="">
               <i x-show="!(activeSource==='youtube'&&youtubePanel)" data-lucide="disc-3" class="absolute inset-0 m-auto h-20 w-20"></i>
             </div>
           </template>
-          <!-- Non-Winamp controls -->
+          <!-- Non-Winamp controls (Spotify-style) -->
           <template x-if="theme!=='winamp'">
-            <div>
-              <h2 class="mt-5 truncate text-2xl font-bold" x-text="status.current?.title||'Sin reproduccion'"></h2>
-              <p class="truncate" style="color:var(--muted)" x-text="status.current?.artist||''"></p>
-              <p class="truncate text-xs" style="color:var(--muted)" x-text="status.current?.album||'Sencillo'"></p>
+            <div class="max-w-sm mx-auto w-full">
+              <!-- Title + artist + actions -->
+              <div class="mt-4 flex items-start justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <h2 class="truncate text-xl font-bold" x-text="status.current?.title||'Sin reproduccion'"></h2>
+                  <p class="truncate text-sm" style="color:var(--muted)" x-text="status.current?.artist||''"></p>
+                  <p class="truncate text-xs" style="color:var(--muted)" x-text="status.current?.album||'Sencillo'"></p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0 mt-1">
+                  <button @click="toggleFavorite(status.current)" class="p-1.5" :style="isFavorite(status.current?.videoId)?'color:var(--accent)':'color:var(--muted)'" title="Me gusta"><i data-lucide="heart" class="h-5 w-5" :style="isFavorite(status.current?.videoId)?'fill:currentColor':''"></i></button>
+                </div>
+              </div>
+              <!-- Source badge -->
               <div class="flex items-center justify-center gap-2 mt-2">
                 <span class="source-badge" :class="'source-'+activeSource"><span class="source-dot"></span><span x-text="activeSource==='local'?'LOCAL / ESP32':activeSource==='youtube'?'YOUTUBE':'APPLE MUSIC'"></span><button x-show="activeSource!=='local'" @click="closeAllExternal()" title="Volver a local">&times;</button></span>
               </div>
-              <div class="spectrum mx-auto mt-2"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              <input type="range" min="0" :max="Math.max(durationSec,1)" :value="elapsedSec" @input="isDraggingTimeline=true;elapsedSec=Number($event.target.value)" @change="seekTo($event.target.value);isDraggingTimeline=false" class="mt-4 w-full">
-              <div class="flex justify-between text-xs" style="color:var(--muted)"><span x-text="formatTime(elapsedSec)"></span><span x-text="formatTime(durationSec)"></span></div>
-              <div class="mt-3 flex justify-center gap-3">
-                <button @click="shuffle=!shuffle" :class="shuffle?'accent':''" class="icon-btn" title="Aleatorio"><i data-lucide="shuffle"></i></button>
-                <button @click="previous()" class="icon-btn"><i data-lucide="skip-back"></i></button>
-                <button @click="toggleWeb()" class="icon-btn accent"><i :data-lucide="webPlaying?'pause':'play'"></i></button>
-                <button @click="next()" :disabled="nextLoading" class="icon-btn"><i data-lucide="skip-forward"></i></button>
-                <button @click="repeat=!repeat" :class="repeat?'accent':''" class="icon-btn" title="Repetir"><i data-lucide="repeat"></i></button>
+              <!-- Spectrum -->
+              <div class="spectrum mx-auto mt-3"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <!-- Timeline -->
+              <input type="range" min="0" :max="Math.max(durationSec,1)" :value="elapsedSec" @input="isDraggingTimeline=true;elapsedSec=Number($event.target.value)" @change="seekTo($event.target.value);isDraggingTimeline=false" class="mt-3 w-full" style="accent-color:var(--accent)">
+              <div class="flex justify-between text-xs -mt-1" style="color:var(--muted)"><span x-text="formatTime(elapsedSec)"></span><span x-text="'-'+formatTime(Math.max(0,durationSec-elapsedSec))"></span></div>
+              <!-- Transport controls (large) -->
+              <div class="mt-2 flex items-center justify-center gap-5">
+                <button @click="shuffle=!shuffle" class="p-2" :style="shuffle?'color:var(--accent)':'color:var(--muted)'" title="Aleatorio"><i data-lucide="shuffle" class="h-5 w-5"></i></button>
+                <button @click="previous()" class="p-2" style="color:var(--text)"><i data-lucide="rewind" class="h-7 w-7" style="fill:currentColor"></i></button>
+                <button @click="toggleWeb()" class="flex items-center justify-center h-14 w-14 rounded-full" style="background:var(--text)"><i :data-lucide="webPlaying?'pause':'play'" class="h-7 w-7" style="color:var(--bg);fill:var(--bg)"></i></button>
+                <button @click="next()" :disabled="nextLoading" class="p-2" style="color:var(--text)"><i data-lucide="fast-forward" class="h-7 w-7" style="fill:currentColor"></i></button>
+                <button @click="repeat=!repeat" class="p-2" :style="repeat?'color:var(--accent)':'color:var(--muted)'" title="Repetir"><i data-lucide="repeat" class="h-5 w-5"></i></button>
               </div>
-              <div class="mx-auto mt-3 flex max-w-xl items-center justify-center gap-2 flex-wrap">
-                <button @click="toggleFavorite(status.current)" :class="isFavorite(status.current?.videoId)?'favorite-on':'favorite-off'" class="icon-btn" title="Me gusta"><i data-lucide="heart" class="h-5 w-5"></i></button>
-                <button @click="radio()" class="icon-btn" title="Radio infinita"><i data-lucide="infinity" class="h-5 w-5"></i></button>
-                <button @click="openAddPlaylist(status.current)" class="icon-btn" title="+ Playlist"><i data-lucide="folder-plus" class="h-5 w-5"></i></button>
-                <button @click="toggleMute()" class="icon-btn" title="Silenciar"><i :data-lucide="volumeMuted?'volume-x':'volume-2'"></i></button>
-                <input type="range" min="0" max="1" step="0.05" x-model="volume" @input="setVolume()" class="w-20 hidden sm:block">
+              <!-- Volume slider -->
+              <div class="mt-4 flex items-center gap-2 justify-center">
+                <button @click="toggleMute()" class="p-1" style="color:var(--muted)"><i :data-lucide="volumeMuted?'volume-x':(volume<0.5?'volume-1':'volume-2')" class="h-4 w-4"></i></button>
+                <input type="range" min="0" max="1" step="0.05" x-model="volume" @input="setVolume()" class="flex-1 max-w-[200px]" style="accent-color:var(--muted)">
+                <button class="p-1" style="color:var(--muted)"><i data-lucide="volume-2" class="h-4 w-4"></i></button>
+              </div>
+              <!-- Bottom actions -->
+              <div class="mt-3 flex items-center justify-center gap-4">
+                <button @click="radio()" class="p-2" :style="radioEnabled?'color:var(--accent)':'color:var(--muted)'" title="Radio infinita"><i data-lucide="infinity" class="h-5 w-5"></i></button>
+                <button @click="openAddPlaylist(status.current)" class="p-2" style="color:var(--muted)" title="+ Playlist"><i data-lucide="plus-square" class="h-5 w-5"></i></button>
               </div>
             </div>
           </template>
@@ -886,7 +924,7 @@
       custom:{accent:'#39a9ff',bg:'#121212',square:false},
       query:'',history:JSON.parse(localStorage.getItem('search-history')||'[]'),results:[],status:{},playlists:[],localFiles:[],
       favorites:JSON.parse(localStorage.getItem('favorites')||'[]'),
-      expanded:false,expandedTab:'queue',lyricsText:'',giftModal:false,
+      expanded:false,expandedTab:'queue',lyricsText:'',giftModal:false,activeGame:null,_brickGame:null,
       dedication:localStorage.getItem('gift-dedication')||'Una mezcla hecha especialmente para ti.',
       customModal:false,playlistModal:false,addPlaylistModal:false,pendingTrack:null,
       playlistDraft:{name:'',dedication:''},
@@ -1435,6 +1473,7 @@
       },
       _releaseWakeLock(){if(this._wakeLock){this._wakeLock.release().catch(()=>{});this._wakeLock=null}},
       sleepTimer(){clearTimeout(this.sleepHandle);if(+this.sleep)this.sleepHandle=setTimeout(()=>{fetch('/api/stop',{method:'POST'});this.toast('Temporizador completado','timer')},+this.sleep*60000)},
+      startBrickBreaker(){if(this._brickGame){this._brickGame.start();return}this._brickGame=initBrickBreaker('brickCanvas');if(this._brickGame)this._brickGame.start()},
       async loadPlaylists(){this.playlists=await(await fetch('/api/playlists')).json();const fav=this.playlists.find(p=>p.id==='favorites');this.favoriteIds=(fav?.tracks||[]).map(t=>String(t.videoId||t.id||'')).filter(Boolean);this.savePlaylistsLocal()},
       openPlaylistDetail(p){this.selectedPlaylist=JSON.parse(JSON.stringify(p));this.playlistFilter='';this.playlistSort='original';this.detailSearchOpen=false;this.detailResults=[];this.plEditMode=false;this.refreshIcons()},
       playlistTrackCount(p){return(p.tracks||[]).length},
@@ -1626,6 +1665,72 @@
   if('serviceWorker' in navigator){
     caches.keys().then(ks=>ks.filter(k=>k==='mixtape-v1').forEach(k=>caches.delete(k)));
     navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{})}).catch(()=>{});
+  }
+
+  // ═══ BRICKBREAKER GAME ═══
+  function initBrickBreaker(canvasId){
+    const canvas=document.getElementById(canvasId);if(!canvas)return null;
+    const ctx=canvas.getContext('2d');
+    function resize(){const p=canvas.parentElement;const w=Math.min(p.clientWidth-16,400);const h=Math.min(w*1.5,window.innerHeight-220);canvas.width=w;canvas.height=h}
+    resize();
+    let state='start',score=0,lives=3,level=1;
+    const C={bg:'#0a0a0a',pad:'#1db954',ball:'#fff',txt:'#fff',mut:'#888',rows:['#ff4444','#ff8844','#ffcc44','#44cc44','#4488ff','#8844ff','#ff44aa','#44dddd']};
+    const pad={w:80,h:12,speed:7,x:0};pad.x=(canvas.width-pad.w)/2;
+    const padY=()=>canvas.height-30;
+    let balls=[],bricks=[],caps=[],lasers=[];
+    let fx={wide:0,rev:0},canLaser=false,laserT=0;
+    let keys={},mouseX=null,touchX=null;
+    function nBall(){return{x:canvas.width/2,y:padY()-10,dx:3*(Math.random()>.5?1:-1),dy:-4,r:5}}
+    function build(lv){bricks=[];const cols=Math.min(8,6+Math.floor(lv/2)),rows=Math.min(7,4+Math.floor(lv/2)),bw=(canvas.width-20)/cols,bh=18;
+      for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){let hp=1,ind=false,cap=null;
+        if(lv>1&&Math.random()<.15)hp=2;if(lv>2&&Math.random()<.08){ind=true;hp=999}
+        if(!ind&&Math.random()<.12){const ts=['wide','multi','laser','rev'];cap=ts[Math.floor(Math.random()*ts.length)]}
+        bricks.push({x:10+c*bw,y:50+r*(bh+3),w:bw-3,h:bh,hp,ind,cap,color:ind?'#555':C.rows[r%C.rows.length]})}}
+    const CC={wide:'#1db954',multi:'#69e4ff',laser:'#ff4444',rev:'#ff44aa'};
+    const CL={wide:'W',multi:'M',laser:'L',rev:'!'};
+    function kd(e){keys[e.key]=true;if(e.key===' '||e.key==='Enter'){e.preventDefault();if(state==='start')go();else if(state==='over')rst();else if(canLaser)shoot()}}
+    function ku(e){keys[e.key]=false}
+    function mm(e){const r=canvas.getBoundingClientRect();mouseX=e.clientX-r.left}
+    function tc(e){e.preventDefault();const r=canvas.getBoundingClientRect();touchX=e.touches[0].clientX-r.left}
+    function ts2(e){if(state==='start')go();else if(state==='over')rst();else if(canLaser)shoot();const r=canvas.getBoundingClientRect();touchX=e.touches[0].clientX-r.left}
+    function ck(){if(state==='start')go();else if(state==='over')rst();else if(canLaser)shoot()}
+    document.addEventListener('keydown',kd);document.addEventListener('keyup',ku);
+    canvas.addEventListener('mousemove',mm);canvas.addEventListener('click',ck);
+    canvas.addEventListener('touchmove',tc,{passive:false});canvas.addEventListener('touchstart',ts2);
+    function shoot(){const pw=fx.wide>0?pad.w*1.5:pad.w;lasers.push({x:pad.x+pw/2-2,y:padY()-5,w:4,h:10});lasers.push({x:pad.x+pw/2+2,y:padY()-5,w:4,h:10})}
+    function go(){state='playing';score=0;lives=3;level=1;fx={wide:0,rev:0};canLaser=false;laserT=0;lasers=[];caps=[];pad.x=(canvas.width-pad.w)/2;balls=[nBall()];build(level)}
+    function rst(){state='start'}
+    function nxtLvl(){level++;fx={wide:0,rev:0};canLaser=false;laserT=0;lasers=[];caps=[];balls=[nBall()];pad.x=(canvas.width-pad.w)/2;build(level)}
+    function update(){if(state!=='playing')return;resize();const pw=fx.wide>0?pad.w*1.5:pad.w;
+      let dir=0;if(keys['ArrowLeft']||keys['a'])dir=fx.rev>0?1:-1;if(keys['ArrowRight']||keys['d'])dir=fx.rev>0?-1:1;
+      if(mouseX!==null){const t=fx.rev>0?(canvas.width-mouseX):mouseX;const c=pad.x+pw/2;if(Math.abs(t-c)>3)dir=t>c?1:-1}
+      if(touchX!==null){const t=fx.rev>0?(canvas.width-touchX):touchX;pad.x=t-pw/2}else{pad.x+=dir*pad.speed}
+      pad.x=Math.max(0,Math.min(canvas.width-pw,pad.x));
+      if(fx.wide>0)fx.wide--;if(fx.rev>0)fx.rev--;if(laserT>0){laserT--;if(laserT<=0)canLaser=false}
+      for(let b=balls.length-1;b>=0;b--){const bl=balls[b];bl.x+=bl.dx;bl.y+=bl.dy;
+        if(bl.x-bl.r<=0||bl.x+bl.r>=canvas.width)bl.dx=-bl.dx;if(bl.y-bl.r<=0)bl.dy=Math.abs(bl.dy);
+        if(bl.dy>0&&bl.y+bl.r>=padY()&&bl.y+bl.r<=padY()+pad.h+4&&bl.x>=pad.x&&bl.x<=pad.x+pw){bl.dy=-Math.abs(bl.dy);const hp=(bl.x-pad.x)/pw-.5;bl.dx=hp*8;const sp=Math.sqrt(bl.dx*bl.dx+bl.dy*bl.dy);const ms=6+level*.3;if(sp>ms){bl.dx=(bl.dx/sp)*ms;bl.dy=(bl.dy/sp)*ms}}
+        for(let i=bricks.length-1;i>=0;i--){const br=bricks[i];if(bl.x+bl.r>br.x&&bl.x-bl.r<br.x+br.w&&bl.y+bl.r>br.y&&bl.y-bl.r<br.y+br.h){bl.dy=-bl.dy;if(!br.ind){br.hp--;if(br.hp<=0){score+=10*level;if(br.cap)caps.push({x:br.x+br.w/2,y:br.y+br.h,type:br.cap,dy:2});bricks.splice(i,1)}}break}}
+        if(bl.y-bl.r>canvas.height)balls.splice(b,1)}
+      if(!balls.length){lives--;if(lives<=0)state='over';else{balls=[nBall()];fx={wide:0,rev:0};canLaser=false;laserT=0}}
+      for(let i=caps.length-1;i>=0;i--){const c=caps[i];c.y+=c.dy;if(c.y>canvas.height){caps.splice(i,1);continue}
+        if(c.y+12>=padY()&&c.y<=padY()+pad.h&&c.x>=pad.x&&c.x<=pad.x+pw){switch(c.type){case'wide':fx.wide=600;break;case'multi':const b=balls[0]||nBall();balls.push({...b,dx:b.dx+2});balls.push({...b,dx:b.dx-2});break;case'laser':canLaser=true;laserT=480;break;case'rev':fx.rev=300;break}caps.splice(i,1)}}
+      for(let i=lasers.length-1;i>=0;i--){lasers[i].y-=6;if(lasers[i].y<0){lasers.splice(i,1);continue}for(let j=bricks.length-1;j>=0;j--){const br=bricks[j];if(lasers[i]&&lasers[i].x+lasers[i].w>br.x&&lasers[i].x<br.x+br.w&&lasers[i].y<br.y+br.h&&lasers[i].y+lasers[i].h>br.y){if(!br.ind){br.hp--;if(br.hp<=0){score+=10*level;if(br.cap)caps.push({x:br.x+br.w/2,y:br.y+br.h,type:br.cap,dy:2});bricks.splice(j,1)}}lasers.splice(i,1);break}}}
+      if(!bricks.filter(b=>!b.ind).length)nxtLvl()}
+    function rr(x,y,w,h,r){ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y)}
+    function draw(){resize();ctx.fillStyle=C.bg;ctx.fillRect(0,0,canvas.width,canvas.height);
+      if(state==='start'){ctx.fillStyle=C.txt;ctx.font='bold 28px system-ui';ctx.textAlign='center';ctx.fillText('BRICK',canvas.width/2,canvas.height/2-60);ctx.fillText('BREAKER',canvas.width/2,canvas.height/2-28);ctx.font='12px system-ui';ctx.fillStyle=C.mut;ctx.fillText('Inspirado en BlackBerry',canvas.width/2,canvas.height/2+10);const a=.5+Math.sin(Date.now()/400)*.5;ctx.globalAlpha=a;ctx.fillStyle=C.pad;ctx.font='bold 16px system-ui';ctx.fillText('Toca para jugar',canvas.width/2,canvas.height/2+50);ctx.globalAlpha=1;ctx.font='11px system-ui';ctx.fillStyle=C.mut;ctx.fillText('\u2190 \u2192 o arrastra para mover',canvas.width/2,canvas.height/2+90);ctx.fillText('Espacio / toca para laser',canvas.width/2,canvas.height/2+108);const pp=[{l:'W  Paleta ancha',c:CC.wide},{l:'M  Multibola',c:CC.multi},{l:'L  Laser',c:CC.laser},{l:'!  Invertir',c:CC.rev}];pp.forEach((p,i)=>{ctx.fillStyle=p.c;ctx.fillText(p.l,canvas.width/2,canvas.height/2+140+i*18)});return}
+      if(state==='over'){ctx.fillStyle=C.txt;ctx.font='bold 32px system-ui';ctx.textAlign='center';ctx.fillText('GAME OVER',canvas.width/2,canvas.height/2-30);ctx.font='18px system-ui';ctx.fillStyle=C.pad;ctx.fillText('Score: '+score,canvas.width/2,canvas.height/2+10);ctx.fillText('Level: '+level,canvas.width/2,canvas.height/2+36);const a=.5+Math.sin(Date.now()/400)*.5;ctx.globalAlpha=a;ctx.font='bold 14px system-ui';ctx.fillStyle=C.mut;ctx.fillText('Toca para reiniciar',canvas.width/2,canvas.height/2+80);ctx.globalAlpha=1;return}
+      ctx.fillStyle=C.txt;ctx.font='bold 13px system-ui';ctx.textAlign='left';ctx.fillText('Score: '+score,10,20);ctx.textAlign='center';ctx.fillText('Level '+level,canvas.width/2,20);ctx.textAlign='right';for(let i=0;i<lives;i++){ctx.fillStyle='#ff4444';ctx.fillText('\u2665',canvas.width-10-i*18,20)}
+      if(fx.rev>0){ctx.fillStyle='#ff44aa';ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillText('\u26A0 CONTROLES INVERTIDOS',canvas.width/2,38)}
+      if(canLaser){ctx.fillStyle='#ff4444';ctx.font='10px system-ui';ctx.textAlign='left';ctx.fillText('LASER',10,38)}
+      for(const br of bricks){ctx.fillStyle=br.ind?'#555':(br.hp>1?'#fff':br.color);ctx.beginPath();rr(br.x,br.y,br.w,br.h,3);ctx.fill();if(br.hp>1||br.ind){ctx.strokeStyle=br.ind?'#888':br.color;ctx.lineWidth=2;ctx.stroke()}if(br.cap&&!br.ind){ctx.fillStyle=CC[br.cap];ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.fillText(CL[br.cap],br.x+br.w/2,br.y+br.h-4)}}
+      for(const c of caps){ctx.fillStyle=CC[c.type];ctx.beginPath();rr(c.x-12,c.y,24,14,4);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.fillText(CL[c.type],c.x,c.y+11)}
+      const pw=fx.wide>0?pad.w*1.5:pad.w;ctx.fillStyle=fx.rev>0?'#ff44aa':(canLaser?'#ff4444':C.pad);ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=8;ctx.beginPath();rr(pad.x,padY(),pw,pad.h,4);ctx.fill();ctx.shadowBlur=0;
+      for(const bl of balls){ctx.fillStyle=C.ball;ctx.shadowColor='#fff';ctx.shadowBlur=6;ctx.beginPath();ctx.arc(bl.x,bl.y,bl.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0}
+      ctx.fillStyle='#ff4444';ctx.shadowColor='#ff4444';ctx.shadowBlur=4;for(const l of lasers)ctx.fillRect(l.x,l.y,l.w,l.h);ctx.shadowBlur=0}
+    let aId=null;function loop(){update();draw();aId=requestAnimationFrame(loop)}
+    return{start(){if(!aId)loop()},stop(){if(aId){cancelAnimationFrame(aId);aId=null}},canvas}
   }
   </script>
 </body>
