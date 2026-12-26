@@ -8,14 +8,16 @@ import json
 import os
 import time
 import shutil
+import socket
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File
-from fastapi.responses import FileResponse, StreamingResponse, Response
+from fastapi.responses import FileResponse, StreamingResponse, Response, JSONResponse
 from fastapi.templating import Jinja2Templates
+from fastapi.staticfiles import StaticFiles
 
 try:
     from ytmusicapi import YTMusic
@@ -270,7 +272,7 @@ async def master_reader(process: asyncio.subprocess.Process):
                 break
             await broadcast(chunk)
     except asyncio.CancelledError:
-        raise
+        return
 
 
 async def terminate_process(process: Optional[asyncio.subprocess.Process]):
@@ -332,9 +334,19 @@ async def reset_transport():
         except asyncio.CancelledError:
             pass
     if radio.decoder:
+        if radio.decoder.stdin:
+            try:
+                radio.decoder.stdin.close()
+            except Exception:
+                pass
         await terminate_process(radio.decoder)
         radio.decoder = None
     if radio.master:
+        if radio.master.stdin:
+            try:
+                radio.master.stdin.close()
+            except Exception:
+                pass
         await terminate_process(radio.master)
         radio.master = None
     radio.recent_chunks.clear()
@@ -510,16 +522,10 @@ async def lifespan(app: FastAPI):
     yield
     if radio.pcm_pump_task:
         radio.pcm_pump_task.cancel()
-    if radio.decoder:
-        if radio.decoder.stdin:
-            radio.decoder.stdin.close()
-        await terminate_process(radio.decoder)
-        radio.decoder = None
-    if radio.master:
-        if radio.master.stdin:
-            radio.master.stdin.close()
-        await terminate_process(radio.master)
-        radio.master = None
+        try:
+            await radio.pcm_pump_task
+        except asyncio.CancelledError:
+            pass
     if radio.master_reader_task:
         radio.master_reader_task.cancel()
         try:
@@ -527,6 +533,22 @@ async def lifespan(app: FastAPI):
         except asyncio.CancelledError:
             pass
         radio.master_reader_task = None
+    if radio.decoder:
+        if radio.decoder.stdin:
+            try:
+                radio.decoder.stdin.close()
+            except Exception:
+                pass
+        await terminate_process(radio.decoder)
+        radio.decoder = None
+    if radio.master:
+        if radio.master.stdin:
+            try:
+                radio.master.stdin.close()
+            except Exception:
+                pass
+        await terminate_process(radio.master)
+        radio.master = None
 
 
 app = FastAPI(title="Retro Mix Tape", lifespan=lifespan)
@@ -620,15 +642,52 @@ async def search(q: str = ""):
 
     try:
         results = await asyncio.to_thread(ytmusic_search)
-    except Exception:
-        results = await asyncio.to_thread(fallback_search, query)
+    except Exception as exc:
+        try:
+            results = await asyncio.to_thread(fallback_search, query)
+        except Exception:
+            results = []
+        if not results:
+            radio.notice = f"Busqueda temporalmente no disponible: {exc}"
     search_cache[key] = (time.monotonic(), results)
     return results
 
 
 def fallback_search(query):
-    # No yt-dlp fallback is available in the hybrid architecture.
-    return []
+    if not YTMusic:
+        return []
+    try:
+        ytmusic = YTMusic()
+        data = ytmusic.search(query, filter="videos", limit=8)
+        results = []
+        for item in data:
+            vid = item.get("videoId")
+            if not vid:
+                continue
+            artists = item.get("artists") or []
+            artist = ", ".join(
+                a.get("name", "") for a in artists if isinstance(a, dict)
+            )
+            thumbs = item.get("thumbnails") or []
+            seconds = item.get("duration_seconds")
+            if seconds is None and item.get("duration"):
+                parts = str(item["duration"]).split(":")
+                try:
+                    seconds = sum(int(v) * (60 ** i) for i, v in enumerate(reversed(parts)))
+                except ValueError:
+                    seconds = None
+            results.append(normalize_track({
+                "videoId": vid,
+                "title": item.get("title", "").strip() or "Sin titulo",
+                "artists": item.get("artists") or ([{"name": artist}] if artist else []),
+                "album": item.get("album"),
+                "duration_seconds": seconds,
+                "thumbnails": thumbs,
+                "thumbnail": (thumbs[-1].get("url") if thumbs else ""),
+            }))
+        return results
+    except Exception:
+        return []
 
 
 @app.get("/api/lyrics/{video_id}")
@@ -667,12 +726,21 @@ async def lyrics(video_id: str):
 
 @app.post("/api/radio/{video_id}")
 async def radio_mode(video_id: str):
-    radio.radio_enabled = False
+    radio.radio_enabled = not radio.radio_enabled
+    added = []
+    if radio.radio_enabled and not radio.queue:
+        try:
+            tracks = await fill_radio(video_id)
+            for t in tracks:
+                if t.get("videoId") != video_id:
+                    radio.queue.append(t)
+                    added.append(t)
+        except Exception as exc:
+            radio.notice = f"Radio: {exc}"
     return {
         "ok": True,
-        "external": True,
-        "radio": "external",
-        "message": "El modo radio externo se maneja desde el reproductor web.",
+        "radio": radio.radio_enabled,
+        "added": len(added),
         "queue": list(radio.queue),
     }
 
@@ -707,13 +775,22 @@ def validate_track(track):
 @app.post("/api/play")
 async def play(track: dict):
     normalized = validate_track(track)
-    if normalized.get("source") in ("youtube", "apple") or track.get("source") in ("youtube", "apple") or track.get("videoId"):
+    source = normalized.get("source") or track.get("source", "")
+    if source == "apple":
         return {
             "ok": True,
             "external": True,
-            "message": "Reproducción externa gestionada por el navegador.",
+            "message": "Reproducción Apple Music gestionada por el navegador.",
             "current_track": normalize_track(track),
         }
+    if source == "youtube" and track.get("external_only"):
+        return {
+            "ok": True,
+            "external": True,
+            "message": "Reproducción YouTube gestionada por el navegador.",
+            "current_track": normalize_track(track),
+        }
+    normalized_status = normalize_track(normalized)
     radio.notice = ""
     radio.play_now_generation += 1
     radio.queue.clear()
@@ -723,10 +800,10 @@ async def play(track: dict):
     radio.elapsed_seconds = 0.0
     radio.seek_offset = 0
     radio.started_at = time.time()
-    await reset_transport()
-    normalized_status = normalize_track(normalized)
+    push_history(normalized)
     return {
         "ok": True,
+        "external": True,
         "current_track": normalized_status,
         "elapsed_sec": 0,
         "duration_sec": normalized_status.get("duration_sec", 0),
@@ -1223,6 +1300,121 @@ async def save_local(video_id: str):
     )
 
 
+@app.post("/api/apple/validate")
+async def validate_apple_url(payload: dict):
+    from urllib.parse import urlparse
+    url = str(payload.get("url") or "").strip()
+    if not url:
+        raise HTTPException(400, "URL requerida")
+    parsed = urlparse(url)
+    if parsed.hostname not in ("music.apple.com", "embed.music.apple.com"):
+        raise HTTPException(400, "Dominio no válido: solo se acepta music.apple.com")
+    path = parsed.path.strip("/")
+    parts = path.split("/")
+    if len(parts) < 3 or not any(seg in parts for seg in ("album", "playlist", "station")):
+        raise HTTPException(400, "URL de Apple Music no válida (debe contener /album/, /playlist/ o /station/)")
+    embed_url = f"https://embed.music.apple.com/{path}"
+    return {"ok": True, "embedUrl": embed_url, "originalUrl": url}
+
+
+@app.get("/favicon.ico")
+async def favicon():
+    path = BASE_DIR / "favicon.ico"
+    if path.is_file():
+        return FileResponse(path, media_type="image/x-icon")
+    raise HTTPException(404)
+
+
+@app.get("/icon-192.png")
+async def icon_192():
+    return FileResponse(BASE_DIR / "icon-192.png", media_type="image/png")
+
+
+@app.get("/icon-512.png")
+async def icon_512():
+    return FileResponse(BASE_DIR / "icon-512.png", media_type="image/png")
+
+
 @app.get("/health")
 async def health():
     return {"ok": True, "cookies": COOKIES_ACTIVE}
+
+
+def _get_local_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+@app.get("/api/info")
+async def server_info():
+    ip = _get_local_ip()
+    port = int(os.environ.get("PORT", 5050))
+    url = f"http://{ip}:{port}"
+    return {
+        "ip": ip,
+        "port": port,
+        "url": url,
+        "listeners": len(radio.listeners),
+        "status": radio.status,
+    }
+
+
+@app.get("/manifest.json")
+async def pwa_manifest():
+    return JSONResponse({
+        "name": "MIX_TAPE PLAYER",
+        "short_name": "MixTape",
+        "description": "Reproductor de musica retro — sin fines de lucro, para todos.",
+        "start_url": "/",
+        "display": "standalone",
+        "background_color": "#121212",
+        "theme_color": "#1db954",
+        "orientation": "portrait-primary",
+        "icons": [
+            {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
+        ],
+    })
+
+
+@app.get("/sw.js")
+async def service_worker():
+    sw_code = """
+self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => {
+  if (e.request.url.includes('/stream') || e.request.url.includes('/api/')) return;
+  e.respondWith(
+    caches.match(e.request).then(r => r || fetch(e.request).then(resp => {
+      if (resp.status === 200) {
+        const c = resp.clone();
+        caches.open('mixtape-v1').then(cache => cache.put(e.request, c));
+      }
+      return resp;
+    })).catch(() => caches.match('/'))
+  );
+});
+"""
+    return Response(content=sw_code.strip(), media_type="application/javascript")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.environ.get("PORT", 5050))
+    print(f"\n  MIX_TAPE PLAYER")
+    print(f"  Local:   http://127.0.0.1:{port}")
+    try:
+        ip = _get_local_ip()
+        print(f"  Red:     http://{ip}:{port}")
+        print(f"\n  Comparte este enlace para que otros se unan desde su celular.")
+    except Exception:
+        pass
+    print(f"  Sin fines de lucro. Hecho con amor.\n")
+    uvicorn.run(app, host="0.0.0.0", port=port)

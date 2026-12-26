@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: reproductor
+    runtime: docker
+    dockerfilePath: ./cloud-stream/Dockerfile
+    dockerContext: ./cloud-stream
+    plan: free
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: MUSIC_DIR
+        value: /app/musica
