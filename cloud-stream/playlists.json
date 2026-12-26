@@ -1,0 +1,35 @@
+[
+  {
+    "id": "favorites",
+    "name": "Canciones Favoritas",
+    "description": "Tus canciones guardadas con ♥",
+    "dedication": "Tus canciones guardadas con ♥",
+    "protected": true,
+    "isFavorite": true,
+    "tracks": [
+      {
+        "source": "youtube",
+        "videoId": "D9pOuGOaumI",
+        "title": "Routines In The Night",
+        "thumbnail": ""
+      },
+      {
+        "videoId": "A1b-PBA0wTg",
+        "title": "Lovebomb",
+        "artist": "The Neighbourhood",
+        "album": "(((((ultraSOUND)))))",
+        "duration": "",
+        "duration_sec": 201,
+        "thumbnail": "https://yt3.googleusercontent.com/vTkEaBuJV9VEgb5JQWGggWiifRGq2A0mMf-nWgimEfUPc7aPmrKrITWPOIl5W8eHckr2nqpn1D3IFzDOqw=w544-h544-l90-rj"
+      }
+    ]
+  },
+  {
+    "id": "gift",
+    "name": "Mixtape de Regalo",
+    "description": "Una mezcla hecha especialmente para ti.",
+    "dedication": "Una playlist hecha especialmente para ti.",
+    "protected": false,
+    "tracks": []
+  }
+]
