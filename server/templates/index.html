@@ -241,20 +241,30 @@
       .bottom-player .grid{grid-template-columns:1fr!important;gap:8px;padding:8px 12px}
       .bottom-player .flex.items-center.justify-end{justify-content:center;flex-wrap:wrap;gap:6px}
       .bottom-player input[type=range]{width:60px}
-      nav.grid-cols-5 span{font-size:9px}
-      nav.grid-cols-5 [data-lucide]{width:18px;height:18px}
-      .icon-btn{width:44px;height:44px;min-width:44px;min-height:44px}
+      nav span{font-size:9px}
+      nav [data-lucide]{width:18px;height:18px}
+      .icon-btn{width:40px;height:40px;min-width:40px;min-height:40px}
+      .now-expanded{padding:8px!important}
       .now-expanded .grid{grid-template-columns:1fr!important}
-      .now-expanded aside{margin-top:12px}
+      .now-expanded aside{margin-top:8px}
+      .now-expanded .art-fallback.relative.mx-auto{max-width:55vw!important}
+      .now-expanded h2.text-2xl{font-size:1.1rem!important}
+      .now-expanded .mt-5{margin-top:8px!important}
+      .now-expanded .mt-4{margin-top:6px!important}
+      .now-expanded .mt-3{margin-top:6px!important}
+      .now-expanded .gap-3{gap:6px!important}
       .wa-shell{width:100%}
       .wa-ctrl{width:44px;height:36px}
       .wa-ctrl.wa-play-btn{width:52px}
-      .youtube-panel,.apple-panel{right:0;left:0;width:100%!important;max-width:100%!important;top:auto;bottom:110px;border-radius:8px 8px 0 0}
+      .apple-panel{right:0;left:0;width:100%!important;max-width:100%!important;top:auto;bottom:110px;border-radius:8px 8px 0 0}
       .cassette{width:100%;border-radius:12px}
-      .vinyl-wrap{width:70vw}
+      .vinyl-wrap{width:60vw}
       .modal-card{padding:14px;width:calc(100vw - 20px)}
-      .art-fallback.relative.h-20{height:64px;width:64px}
+      .art-fallback.relative.h-20{height:56px;width:56px}
       article.surface.flex.gap-3.p-3{padding:8px;gap:8px}
+      .mob-hide-text span:not(.source-dot){display:none}
+      .inline-flex span{display:none}
+      .inline-flex{padding:6px 10px!important}
     }
     @media(max-width:380px){
       nav.grid-cols-6{grid-template-columns:repeat(6,1fr);gap:0}
@@ -262,10 +272,31 @@
       nav.grid-cols-6 button{padding:8px 2px}
       .bottom-player .lcd{padding:6px 8px}
       .wa-time{font-size:28px;min-width:75px}
+      .now-expanded .art-fallback.relative.mx-auto{max-width:45vw!important}
+      .icon-btn{width:36px;height:36px;min-width:36px;min-height:36px}
     }
     @supports(padding:env(safe-area-inset-bottom)){
       .bottom-player{padding-bottom:env(safe-area-inset-bottom)}
     }
+
+    /* ═══ EASTER EGG ═══ */
+    @keyframes heartbeat{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+    @keyframes float-heart{
+      0%{transform:translateY(0) scale(1);opacity:1}
+      100%{transform:translateY(-120px) scale(0.4) rotate(20deg);opacity:0}
+    }
+    .easter-hearts{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+    .easter-hearts span{position:absolute;bottom:-10px;font-size:16px;color:var(--accent);opacity:0;animation:float-heart 3s ease-in infinite}
+    .easter-hearts span:nth-child(1){left:5%;animation-delay:0s}
+    .easter-hearts span:nth-child(2){left:15%;animation-delay:.4s;font-size:12px}
+    .easter-hearts span:nth-child(3){left:28%;animation-delay:.8s;font-size:20px}
+    .easter-hearts span:nth-child(4){left:40%;animation-delay:1.2s}
+    .easter-hearts span:nth-child(5){left:52%;animation-delay:.2s;font-size:14px}
+    .easter-hearts span:nth-child(6){left:63%;animation-delay:1.6s;font-size:18px}
+    .easter-hearts span:nth-child(7){left:74%;animation-delay:.6s}
+    .easter-hearts span:nth-child(8){left:82%;animation-delay:1s;font-size:12px}
+    .easter-hearts span:nth-child(9){left:90%;animation-delay:1.4s;font-size:20px}
+    .easter-hearts span:nth-child(10){left:95%;animation-delay:1.8s;font-size:10px}
 
     /* ═══ SHARE / QR ═══ */
     .qr-container{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px}
@@ -368,14 +399,14 @@
       </template>
       <template x-if="selectedPlaylist">
         <div>
-          <button @click="selectedPlaylist=null" class="inline-flex items-center gap-2 px-4 py-2 mb-4 w-auto whitespace-nowrap rounded-lg surface"><i data-lucide="arrow-left" class="h-4 w-4"></i><span>Volver a Mixtapes</span></button>
+          <button @click="selectedPlaylist=null" class="inline-flex items-center gap-2 px-3 py-2 mb-4 w-auto whitespace-nowrap rounded-lg surface" title="Volver"><i data-lucide="arrow-left" class="h-4 w-4"></i><span class="hidden sm:inline">Volver a Mixtapes</span></button>
           <div class="surface p-5">
             <h2 class="text-2xl font-bold" x-text="selectedPlaylist.name"></h2>
             <p class="mt-2" style="color:var(--muted)" x-text="selectedPlaylist.dedication||''"></p>
             <p class="mt-2 text-sm" style="color:var(--muted)" x-text="playlistTrackCount(selectedPlaylist)+' canciones . '+playlistDuration(selectedPlaylist)"></p>
             <div class="flex flex-wrap items-center gap-3 mt-4">
-              <button @click="playPlaylist(selectedPlaylist)" class="inline-flex items-center gap-2 px-5 py-2.5 w-auto whitespace-nowrap font-medium icon-btn accent"><i data-lucide="play" class="h-5 w-5"></i><span>Reproducir</span></button>
-              <button @click="shufflePlaylist(selectedPlaylist)" class="inline-flex items-center gap-2 px-5 py-2.5 w-auto whitespace-nowrap font-medium icon-btn"><i data-lucide="shuffle" class="h-5 w-5"></i><span>Aleatorio</span></button>
+              <button @click="playPlaylist(selectedPlaylist)" class="inline-flex items-center gap-2 px-3 py-2 w-auto whitespace-nowrap font-medium icon-btn accent" title="Reproducir"><i data-lucide="play" class="h-5 w-5"></i><span class="hidden sm:inline">Reproducir</span></button>
+              <button @click="shufflePlaylist(selectedPlaylist)" class="inline-flex items-center gap-2 px-3 py-2 w-auto whitespace-nowrap font-medium icon-btn" title="Aleatorio"><i data-lucide="shuffle" class="h-5 w-5"></i><span class="hidden sm:inline">Aleatorio</span></button>
             </div>
           </div>
           <div class="mt-4 grid gap-3 md:grid-cols-[1fr_auto]">
@@ -383,11 +414,11 @@
             <select x-model="playlistSort" @change="sortSelectedPlaylist()" class="surface p-3"><option value="original">Orden original</option><option value="title">Titulo (A-Z)</option><option value="artist">Artista</option></select>
           </div>
           <div class="surface mt-4 p-3">
-            <div class="flex items-center justify-between gap-3"><h3 class="font-bold">Agregar canciones</h3><button @click="detailSearchOpen=!detailSearchOpen" class="inline-flex items-center gap-2 px-5 py-2.5 whitespace-nowrap shrink-0 icon-btn"><i data-lucide="search" class="h-5 w-5"></i><span>Buscar</span></button></div>
+            <div class="flex items-center justify-between gap-3"><h3 class="font-bold">Agregar canciones</h3><button @click="detailSearchOpen=!detailSearchOpen" class="inline-flex items-center gap-2 px-3 py-2 whitespace-nowrap shrink-0 icon-btn" title="Buscar"><i data-lucide="search" class="h-5 w-5"></i><span class="hidden sm:inline">Buscar</span></button></div>
             <div x-show="detailSearchOpen" class="mt-3">
               <form @submit.prevent="searchForPlaylist()" class="flex items-center gap-2">
                 <input x-model="detailSearchQuery" class="surface min-w-0 flex-1 p-3" placeholder="Cancion o artista">
-                <button class="inline-flex items-center gap-2 px-5 py-2.5 whitespace-nowrap shrink-0 icon-btn accent" type="submit"><i data-lucide="search" class="h-5 w-5"></i><span>Buscar</span></button>
+                <button class="icon-btn accent shrink-0" type="submit" title="Buscar"><i data-lucide="search" class="h-5 w-5"></i></button>
               </form>
               <div class="mt-3 space-y-2">
                 <template x-for="item in detailResults" :key="item.videoId">
@@ -574,7 +605,7 @@
           </template>
           <!-- DEFAULT / Y2K / CUSTOM -->
           <template x-if="theme!=='winamp' && theme!=='cassette' && theme!=='vinyl'">
-            <div class="art-fallback relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-2xl">
+            <div class="art-fallback relative mx-auto w-full max-w-md overflow-hidden rounded-2xl" :class="activeSource==='youtube'&&youtubePanel?'aspect-video':'aspect-square'">
               <div x-show="activeSource==='youtube'&&youtubePanel" x-ref="ytEmbed" class="absolute inset-0 w-full h-full z-10 bg-black flex items-center justify-center"></div>
               <img x-show="!(activeSource==='youtube'&&youtubePanel)&&status.current?.thumbnail" :src="status.current?.thumbnail" referrerpolicy="no-referrer" @error="coverFallback($el,status.current?.videoId)" class="cover-image absolute inset-0 h-full w-full" alt="">
               <i x-show="!(activeSource==='youtube'&&youtubePanel)" data-lucide="disc-3" class="absolute inset-0 m-auto h-20 w-20"></i>
@@ -599,12 +630,12 @@
                 <button @click="next()" :disabled="nextLoading" class="icon-btn"><i data-lucide="skip-forward"></i></button>
                 <button @click="repeat=!repeat" :class="repeat?'accent':''" class="icon-btn" title="Repetir"><i data-lucide="repeat"></i></button>
               </div>
-              <div class="mx-auto mt-3 flex max-w-xl items-center justify-center gap-3">
+              <div class="mx-auto mt-3 flex max-w-xl items-center justify-center gap-2 flex-wrap">
                 <button @click="toggleFavorite(status.current)" :class="isFavorite(status.current?.videoId)?'favorite-on':'favorite-off'" class="icon-btn" title="Me gusta"><i data-lucide="heart" class="h-5 w-5"></i></button>
                 <button @click="radio()" class="icon-btn" title="Radio infinita"><i data-lucide="infinity" class="h-5 w-5"></i></button>
                 <button @click="openAddPlaylist(status.current)" class="icon-btn" title="+ Playlist"><i data-lucide="folder-plus" class="h-5 w-5"></i></button>
                 <button @click="toggleMute()" class="icon-btn" title="Silenciar"><i :data-lucide="volumeMuted?'volume-x':'volume-2'"></i></button>
-                <input type="range" min="0" max="1" step="0.05" x-model="volume" @input="setVolume()" class="w-24">
+                <input type="range" min="0" max="1" step="0.05" x-model="volume" @input="setVolume()" class="w-20 hidden sm:block">
               </div>
             </div>
           </template>
@@ -681,8 +712,16 @@
   <div x-show="addPlaylistModal" class="modal-backdrop" x-transition.opacity>
     <div class="modal-card"><h2 class="font-bold">Agregar a mixtape</h2><div class="mt-3 space-y-2"><template x-for="p in playlists" :key="p.id"><button @click="addToPlaylist(p)" class="surface w-full p-3 text-left" x-text="p.name"></button></template></div><div class="flex justify-end gap-3 mt-6"><button @click="addPlaylistModal=false" class="icon-btn px-5 py-2.5 whitespace-nowrap">Cerrar</button></div></div>
   </div>
-  <div x-show="giftModal" class="modal-backdrop" x-transition.opacity>
-    <div class="modal-card"><h2 class="text-lg font-bold">Una nota para ti</h2><textarea x-model="dedication" class="surface mt-3 min-h-28 w-full p-3"></textarea><div class="flex justify-end gap-3 mt-6"><button @click="saveGift()" class="icon-btn accent px-5 py-2.5 whitespace-nowrap">Guardar</button></div></div>
+  <div x-show="giftModal" class="modal-backdrop" x-transition.opacity @click.self="saveGift()">
+    <div class="modal-card" style="text-align:center;max-width:380px;position:relative;overflow:hidden">
+      <div style="font-size:48px;line-height:1;margin-bottom:12px;animation:heartbeat 1.2s infinite">&#10084;&#65039;</div>
+      <h2 style="font-size:1.3rem;font-weight:bold;margin-bottom:8px">Te amo</h2>
+      <p style="color:var(--muted);font-size:0.9rem;line-height:1.6">Quisiera regalarte algo mejor,<br>pero te dare algo que siempre nos unio:</p>
+      <p style="font-size:1.5rem;font-weight:bold;margin-top:8px;color:var(--accent)">la musica</p>
+      <p style="color:var(--muted);font-size:0.75rem;margin-top:16px">Dale play y disfruta. Esta mezcla es para ti.</p>
+      <button @click="saveGift()" class="icon-btn accent mt-4" style="width:auto;padding:10px 32px;font-size:0.9rem"><i data-lucide="heart" class="h-4 w-4 inline mr-1"></i> Escuchar</button>
+      <div class="easter-hearts" aria-hidden="true"><span>&#9829;</span><span>&#9829;</span><span>&#9829;</span><span>&#9829;</span><span>&#9829;</span><span>&#9829;</span><span>&#9829;</span><span>&#9829;</span><span>&#9829;</span><span>&#9829;</span></div>
+    </div>
   </div>
   <div x-show="customModal" class="modal-backdrop" x-transition.opacity>
     <div class="modal-card">
@@ -894,7 +933,7 @@
       createYouTubePlayer(){
         if(this.youtubePlayer||!window.YT||!window.YT.Player)return;
         this.youtubePlayer=new YT.Player('youtube-player',{
-          height:'180',width:'320',videoId:'',playerVars:{playsinline:1,rel:0},
+          height:'100%',width:'100%',videoId:'',playerVars:{playsinline:1,rel:0,modestbranding:1},
           events:{
             onReady:()=>{this.youtubeReady=true},
             onStateChange:(e)=>{
@@ -931,12 +970,12 @@
       embedYouTubeInCover(){
         const wrap=document.getElementById('youtube-player-wrap');
         const target=this.$refs.ytEmbed;
-        if(!wrap||!target)return;
-        wrap.style.cssText='';
+        if(!wrap||!target){setTimeout(()=>this.embedYouTubeInCover(),200);return}
+        target.innerHTML='';
+        wrap.style.cssText='width:100%;height:100%;position:absolute;inset:0';
         target.appendChild(wrap);
         const iframe=wrap.querySelector('iframe');
-        if(iframe){iframe.style.width='100%';iframe.style.height='100%';iframe.style.position='absolute';iframe.style.inset='0'}
-        wrap.style.width='100%';wrap.style.height='100%';wrap.style.position='relative';wrap.style.left='';wrap.style.top='';wrap.style.overflow='';wrap.style.pointerEvents='';
+        if(iframe){iframe.style.cssText='width:100%;height:100%;position:absolute;inset:0;border:none'}
       },
       restoreYouTubePlayer(){
         const wrap=document.getElementById('youtube-player-wrap');
