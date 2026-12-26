@@ -820,6 +820,11 @@
         this.restoreSession();
         this.setTheme(this.theme);await this.refresh();await this.loadPlaylists();await this.loadLocal();
         this.setupYouTube();
+        if(this._restored){
+          const vid=this.status.current?.videoId;
+          if(vid&&!this.lyricsText)this.loadLyrics();
+          if(vid&&!(this.status.queue||[]).length)this.fetchRelated(vid);
+        }
         setInterval(()=>this.refresh(),2500);
         setInterval(()=>this.saveSession(),3000);
         this._tickTimer=setInterval(()=>{
@@ -935,11 +940,17 @@
         try{
           const r=await fetch('/api/status');const prev=this.status.current?.videoId;
           const serverStatus=await r.json();
+          const myQueue=this.status.queue||[];
+          const myCurrent=this.status.current;
+          const myCurrentTrack=this.status.current_track;
           if(this.activeSource!=='local'){
-            this.status={...serverStatus,current:this.status.current,current_track:this.status.current_track,queue:this.status.queue||[]};
+            this.status={...serverStatus,current:myCurrent,current_track:myCurrentTrack,queue:myQueue};
             return;
           }
+          const serverQueue=serverStatus.queue||[];
           this.status=serverStatus;
+          if(!serverQueue.length&&myQueue.length)this.status.queue=myQueue;
+          if(!this.status.current&&myCurrent)this.status.current=myCurrent;
           if(this.directLocal)return;
           const t=this.status.current_track||this.status.current;
           if(t){
@@ -1042,19 +1053,23 @@
         try{
           const cur=this.status.current||{};
           const q=encodeURIComponent((cur.artist?cur.artist+' ':'')+(cur.title||''));
+          console.log('[fetchRelated] attempt',retry,'for',videoId);
           const r=await fetch('/api/related/'+encodeURIComponent(videoId)+'?q='+q);
           const tracks=await r.json();
+          console.log('[fetchRelated] got',tracks.length,'tracks');
           if(Array.isArray(tracks)&&tracks.length){
             this._ytQueue=tracks;
             this._ytQueueIdx=0;
             this.status={...this.status,queue:tracks};
+            this.toast(tracks.length+' recomendadas cargadas','list-music');
             return;
           }
-        }catch(e){}
+        }catch(e){console.error('[fetchRelated] error',e)}
         if(retry<2){
           await new Promise(ok=>setTimeout(ok,2000));
           return this.fetchRelated(videoId,retry+1);
         }
+        this.toast('No se pudieron cargar recomendaciones','circle-alert');
       },
       async ytQueueNext(){
         if(!this._ytQueue||!this._ytQueue.length)return false;
@@ -1256,8 +1271,7 @@
             if(s.ytQueue){this._ytQueue=s.ytQueue;this._ytQueueIdx=s.ytQueueIdx||0}
             if(s.expanded)this.expanded=true;
             if(s.expandedTab)this.expandedTab=s.expandedTab;
-            if(!this.lyricsText&&s.current.videoId)this.loadLyrics();
-            if(!(s.queue||[]).length&&s.current.videoId)this.fetchRelated(s.current.videoId);
+            this._restored=true;
           }
         }catch(e){}
       },

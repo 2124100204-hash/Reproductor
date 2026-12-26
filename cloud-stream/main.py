@@ -770,6 +770,40 @@ async def related_tracks(video_id: str, q: str = ""):
     return tracks
 
 
+@app.get("/api/debug/ytmusic")
+async def debug_ytmusic(vid: str = "dQw4w9WgXcQ"):
+    result = {"ytmusicapi_available": YTMusic is not None, "video_id": vid}
+    if not YTMusic:
+        return result
+    def test():
+        ytmusic = YTMusic()
+        out = {}
+        try:
+            watch = ytmusic.get_watch_playlist(videoId=vid, limit=3)
+            out["watch_tracks"] = len(watch.get("tracks", []))
+            out["has_lyrics_id"] = bool(watch.get("lyricsBrowseId"))
+            lyrics_id = watch.get("lyricsBrowseId")
+            if lyrics_id:
+                try:
+                    data = ytmusic.get_lyrics(lyrics_id)
+                    out["lyrics_length"] = len(data.get("lyrics", "")) if data else 0
+                except Exception as e:
+                    out["lyrics_error"] = str(e)
+        except Exception as e:
+            out["watch_error"] = str(e)
+        try:
+            sr = ytmusic.search("test", filter="songs", limit=2)
+            out["search_results"] = len(sr)
+        except Exception as e:
+            out["search_error"] = str(e)
+        return out
+    try:
+        result.update(await asyncio.to_thread(test))
+    except Exception as e:
+        result["thread_error"] = str(e)
+    return result
+
+
 @app.post("/api/radio/{video_id}")
 async def radio_mode(video_id: str):
     radio.radio_enabled = not radio.radio_enabled
